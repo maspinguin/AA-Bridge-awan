@@ -62,6 +62,8 @@ object VoiceCommands {
     private var ttsReady = false
     private var focus: AudioFocusRequest? = null
 
+    private const val PACK_DOWNLOAD_WAIT_MS = 15_000L
+
     private val listenRunnable = Runnable { listen() }
     private val speakTimeout = Runnable { doneSpeaking() }
 
@@ -120,6 +122,34 @@ object VoiceCommands {
             speaking = false
             context = null
         }
+    }
+
+    /**
+     * Asks the phone to download the on-device speech packs for the voice languages
+     * (Android 13+), so commands work offline and without the regular recognizer.
+     * The phone shows its own download prompt or notification. Returns false where
+     * that isn't possible: older Android, or no on-device recognizer.
+     */
+    fun downloadLanguagePacks(context: Context): Boolean {
+        val app = context.applicationContext
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !SpeechRecognizer.isOnDeviceRecognitionAvailable(app)) return false
+        val log = logger ?: DiagnosticLogger(app, "voice")
+        handler.post {
+            runCatching {
+                val r = SpeechRecognizer.createOnDeviceSpeechRecognizer(app)
+                val languages = AppSettings.voiceLanguage(app)?.let { listOf(it) } ?: VoiceLanguage.entries
+                for (language in languages) {
+                    r.triggerModelDownload(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, language.tag)
+                    })
+                }
+                log.log("asked the phone to download speech packs: ${languages.joinToString { it.tag }}")
+                // The requests reach the recognizer service only once it binds; destroying at once could drop them.
+                handler.postDelayed({ runCatching { r.destroy() } }, PACK_DOWNLOAD_WAIT_MS)
+            }.onFailure { log.log("speech pack download request failed: $it") }
+        }
+        return true
     }
 
     /** Android Auto opened (true) or closed its mic; while open, it has the mic to itself. */
@@ -236,6 +266,8 @@ object VoiceCommands {
                             logger?.log("on-device recognizer lacks the language (error $error); using the regular recognizer")
                             onDevice = false
                             dropRecognizer()
+                            // Fetch the pack for next time; this drive goes on with the regular recognizer.
+                            context?.let { downloadLanguagePacks(it) }
                         }
                         preferOffline -> {
                             logger?.log("no offline pack for the language (error $error); recognizing online")

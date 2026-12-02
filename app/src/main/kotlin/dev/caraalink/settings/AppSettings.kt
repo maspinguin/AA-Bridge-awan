@@ -204,6 +204,10 @@ object AppSettings {
     fun voiceReply(context: Context): Boolean =
         prefs(context).getBoolean("voice_reply", true)
 
+    /** Set once the first launch asked the phone for the speech packs, so it asks only once per install. */
+    fun voicePacksRequested(context: Context): Boolean = prefs(context).getBoolean("voice_packs_requested", false)
+    fun setVoicePacksRequested(context: Context) = prefs(context).edit().putBoolean("voice_packs_requested", true).apply()
+
     fun voiceLogHeard(context: Context): Boolean =
         prefs(context).getBoolean("voice_log_heard", false)
 

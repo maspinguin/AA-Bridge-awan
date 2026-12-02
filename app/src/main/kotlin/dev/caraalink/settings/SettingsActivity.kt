@@ -58,6 +58,15 @@ class SettingsActivity : AppCompatActivity() {
                 startActivity(Intent(requireContext(), dev.caraalink.diagnostics.DeveloperToolsActivity::class.java))
                 true
             }
+            findPreference<Preference>("voice_download_packs")?.setOnPreferenceClickListener {
+                val asked = dev.caraalink.voice.VoiceCommands.downloadLanguagePacks(requireContext())
+                Toast.makeText(
+                    requireContext(),
+                    if (asked) "Asked the phone to download the speech packs. Check its notifications." else "This phone can't download them from here (Android 13+ only). Use Google app → Settings → Voice → Offline speech recognition.",
+                    Toast.LENGTH_LONG,
+                ).show()
+                true
+            }
             findPreference<Preference>("car_profiles")?.setOnPreferenceClickListener {
                 showCarProfilesDialog()
                 true

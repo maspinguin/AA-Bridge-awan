@@ -26,6 +26,11 @@ class CarAALinkApplication : Application() {
         installCrashLogger()
         startSelfLogcatCapture()
         dev.caraalink.settings.AppSettings.applyFastVideoDefaults(this)
+        // First launch after install: fetch the offline speech packs before the first drive needs them.
+        if (dev.caraalink.settings.AppSettings.voiceCommands(this) && !dev.caraalink.settings.AppSettings.voicePacksRequested(this)) {
+            dev.caraalink.voice.VoiceCommands.downloadLanguagePacks(this)
+            dev.caraalink.settings.AppSettings.setVoicePacksRequested(this)
+        }
         // Carry a previous crash's full trace into THIS launch's own log
         // file (a new file per launch -- see DiagnosticLogger.currentFile())
         // rather than leaving it stuck in whatever old file was open when it

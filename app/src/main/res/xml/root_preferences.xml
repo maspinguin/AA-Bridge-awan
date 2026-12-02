@@ -118,6 +118,11 @@
             android:summary="Answers each command out loud, e.g. Lagu berikutnya"
             android:defaultValue="true"
             android:dependency="voice_commands" />
+        <Preference
+            android:key="voice_download_packs"
+            android:title="Download offline speech packs"
+            android:summary="Indonesian and English, so commands work without mobile data"
+            android:dependency="voice_commands" />
         <SwitchPreferenceCompat
             android:key="voice_log_heard"
             android:title="Log what was heard"
