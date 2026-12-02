@@ -115,7 +115,7 @@
         <SwitchPreferenceCompat
             android:key="voice_reply"
             android:title="Spoken reply"
-            android:summary="Answers each command out loud, e.g. \"Lagu berikutnya\""
+            android:summary="Answers each command out loud, e.g. Lagu berikutnya"
             android:defaultValue="true"
             android:dependency="voice_commands" />
     </PreferenceCategory>
