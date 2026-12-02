@@ -49,6 +49,17 @@
         <item>fill</item>
     </string-array>
 
+    <string-array name="voice_language_entries">
+        <item>Auto (Indonesian or English)</item>
+        <item>Bahasa Indonesia</item>
+        <item>English</item>
+    </string-array>
+    <string-array name="voice_language_values">
+        <item>auto</item>
+        <item>id</item>
+        <item>en</item>
+    </string-array>
+
     <string-array name="aa_audio_route_entries">
         <item>Bluetooth if connected, else phone</item>
         <item>Always phone mic/speaker</item>

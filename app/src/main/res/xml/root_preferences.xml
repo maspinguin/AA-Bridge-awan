@@ -92,6 +92,34 @@
             android:defaultValue="true" />
     </PreferenceCategory>
 
+    <PreferenceCategory android:title="Voice commands">
+        <SwitchPreferenceCompat
+            android:key="voice_commands"
+            android:title="Voice commands"
+            android:summary="Say the wake word, then next, previous, pause or play. For cars whose steering-wheel media buttons don't reach the phone. Listens all the time while connected. Takes effect on the next connection."
+            android:defaultValue="true" />
+        <EditTextPreference
+            android:key="voice_wake_word"
+            android:title="Wake word"
+            android:summary="e.g. halo awan"
+            android:defaultValue="halo awan"
+            android:dependency="voice_commands" />
+        <ListPreference
+            android:key="voice_language"
+            android:title="Language"
+            android:summary="%s"
+            android:entries="@array/voice_language_entries"
+            android:entryValues="@array/voice_language_values"
+            android:defaultValue="auto"
+            android:dependency="voice_commands" />
+        <SwitchPreferenceCompat
+            android:key="voice_reply"
+            android:title="Spoken reply"
+            android:summary="Answers each command out loud, e.g. \"Lagu berikutnya\""
+            android:defaultValue="true"
+            android:dependency="voice_commands" />
+    </PreferenceCategory>
+
     <PreferenceCategory android:title="Connection">
         <SwitchPreferenceCompat
             android:key="auto_reconnect_usb"

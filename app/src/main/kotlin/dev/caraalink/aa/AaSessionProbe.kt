@@ -706,6 +706,7 @@ class AaSessionProbe(
                         logger.log("RX MICROPHONE_REQUEST open=$open")
                         val response = AaProtobuf.Writer().int(1, 0).int(2, 0).build() // status=SUCCESS, session_id=0
                         channel.sendChannelSpecific(message.channelId, AaFraming.MSG_MEDIA_MICROPHONE_REQUEST, response)
+                        dev.caraalink.voice.VoiceCommands.setAaMicOpen(open)
                         if (open) {
                             micCapture?.stop()
                             micCapture = AaMicCapture(context) { pcm ->
@@ -811,6 +812,7 @@ class AaSessionProbe(
             activeChannel = null
             cachedCodecConfig = null
             cachedKeyframe = null
+            if (micCapture != null) dev.caraalink.voice.VoiceCommands.setAaMicOpen(false)
             micCapture?.stop()
             micCapture = null
             audioPlayer?.stop()

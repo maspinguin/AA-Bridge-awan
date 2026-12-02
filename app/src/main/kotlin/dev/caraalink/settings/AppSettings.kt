@@ -1,5 +1,6 @@
 package dev.caraalink.settings
 
+import dev.caraalink.voice.VoiceLanguage
 import dev.caraalink.wireless.RememberedCar
 import android.content.Context
 import androidx.preference.PreferenceManager
@@ -184,6 +185,24 @@ object AppSettings {
             "bt_preferred" -> AaAudioRoute.BT_PREFERRED
             else -> AaAudioRoute.PHONE_DIRECT
         }
+
+    /** "Halo awan, lagu berikutnya": wake word plus next/previous/pause/play, see VoiceCommands. */
+    fun voiceCommands(context: Context): Boolean =
+        prefs(context).getBoolean("voice_commands", true)
+
+    fun voiceWakeWord(context: Context): String =
+        prefs(context).getString("voice_wake_word", null)?.trim()?.takeIf { it.isNotEmpty() } ?: "halo awan"
+
+    /** Null is Auto: Indonesian or English, replying in whichever the command was said in. */
+    fun voiceLanguage(context: Context): VoiceLanguage? =
+        when (prefs(context).getString("voice_language", "auto")) {
+            "id" -> VoiceLanguage.ID
+            "en" -> VoiceLanguage.EN
+            else -> null
+        }
+
+    fun voiceReply(context: Context): Boolean =
+        prefs(context).getBoolean("voice_reply", true)
 
     fun updateAutoCheck(context: Context): Boolean =
         prefs(context).getBoolean("update_auto_check", true)

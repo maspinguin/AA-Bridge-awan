@@ -1,0 +1,88 @@
+package dev.caraalink.voice
+
+import java.util.Locale
+
+enum class VoiceLanguage(val tag: String, val locale: Locale) {
+    ID("id-ID", Locale("id", "ID")),
+    EN("en-US", Locale.US),
+}
+
+enum class MediaAction { NEXT, PREVIOUS, PAUSE, PLAY }
+
+/** What one recognizer transcript held: the wake word, a media action, and the language that action was said in. */
+data class Heard(val woke: Boolean, val action: MediaAction?, val language: VoiceLanguage?)
+
+/**
+ * Turns a recognizer transcript like "halo awan lagu berikutnya" into a [Heard].
+ * Matches whole words, so "lanjutkan" (resume) never reads as "lanjut" (next).
+ */
+object VoiceCommandParser {
+
+    /** Recognizers spell the greeting several ways; all of them are "halo". */
+    private val GREETINGS = setOf("hallo", "hello", "helo", "haloo", "hai", "hay")
+
+    private data class Phrase(val words: List<String>, val action: MediaAction, val language: VoiceLanguage)
+
+    private fun phrases(action: MediaAction, language: VoiceLanguage, vararg texts: String) =
+        texts.map { Phrase(tokens(it), action, language) }
+
+    // Checked in this order: "putar lagu sebelumnya" is PREVIOUS, not PLAY.
+    private val PHRASES = phrases(MediaAction.PREVIOUS, VoiceLanguage.ID, "lagu sebelumnya", "sebelumnya", "mundur", "kembali") +
+        phrases(MediaAction.PREVIOUS, VoiceLanguage.EN, "previous", "last song", "go back", "back") +
+        phrases(MediaAction.NEXT, VoiceLanguage.ID, "lagu berikutnya", "lagu selanjutnya", "berikutnya", "selanjutnya", "ganti lagu", "lanjut") +
+        phrases(MediaAction.NEXT, VoiceLanguage.EN, "next", "skip") +
+        phrases(MediaAction.PAUSE, VoiceLanguage.ID, "jeda", "berhenti", "hentikan", "diam") +
+        phrases(MediaAction.PAUSE, VoiceLanguage.EN, "pause", "stop") +
+        phrases(MediaAction.PLAY, VoiceLanguage.ID, "lanjutkan", "putar", "mainkan", "nyalakan musik") +
+        phrases(MediaAction.PLAY, VoiceLanguage.EN, "play", "resume")
+
+    fun tokens(text: String): List<String> =
+        text.lowercase(Locale.ROOT).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+            .map { if (it in GREETINGS) "halo" else it }
+
+    /**
+     * [awaiting] is true for a few seconds after the wake word alone was heard:
+     * then the command counts without saying the wake word again.
+     */
+    fun parse(text: String, wakeWord: String, awaiting: Boolean = false): Heard {
+        val words = tokens(text)
+        val wake = tokens(wakeWord)
+        val afterWake = wakeEnd(words, wake)
+        val rest = when {
+            afterWake != null -> words.subList(afterWake, words.size)
+            awaiting -> words
+            else -> return Heard(woke = false, action = null, language = null)
+        }
+        val phrase = PHRASES.firstOrNull { contains(rest, it.words) }
+        return Heard(woke = afterWake != null, action = phrase?.action, language = phrase?.language)
+    }
+
+    /** Index just past the wake word in [words], or null when it isn't there. */
+    private fun wakeEnd(words: List<String>, wake: List<String>): Int? {
+        if (wake.isEmpty()) return null
+        for (start in 0..words.size - wake.size) {
+            if (wake.indices.all { close(words[start + it], wake[it]) }) return start + wake.size
+        }
+        return null
+    }
+
+    /** "awan" also matches "awal" or "awang": recognizers often miss one letter of an unusual name. */
+    private fun close(heard: String, expected: String): Boolean =
+        heard == expected || (expected.length >= 4 && editDistance(heard, expected) <= 1)
+
+    private fun contains(words: List<String>, phrase: List<String>): Boolean =
+        (0..words.size - phrase.size).any { start -> phrase.indices.all { words[start + it] == phrase[it] } }
+
+    private fun editDistance(a: String, b: String): Int {
+        var prev = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val cur = IntArray(b.length + 1)
+            cur[0] = i
+            for (j in 1..b.length) {
+                cur[j] = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+            }
+            prev = cur
+        }
+        return prev[b.length]
+    }
+}

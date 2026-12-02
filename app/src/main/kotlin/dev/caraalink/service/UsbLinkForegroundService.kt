@@ -32,6 +32,7 @@ import dev.caraalink.diagnostics.AdbHandshakeProbe
 import dev.caraalink.diagnostics.DiagnosticLogger
 import dev.caraalink.link.QdTransport
 import dev.caraalink.link.SocketTransport
+import dev.caraalink.voice.VoiceCommands
 import dev.caraalink.wireless.CarHello
 import dev.caraalink.wireless.CarMatch
 import dev.caraalink.wireless.NearbyDevice
@@ -201,6 +202,7 @@ class UsbLinkForegroundService : Service() {
         if (started) {
             acquireWakeLock()
             begin(accessory)
+            VoiceCommands.start(this)
         }
     }
 
@@ -273,6 +275,7 @@ class UsbLinkForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        VoiceCommands.stop()
         closeWireless(disconnect = true)
         session?.stop()
         session = null
@@ -348,6 +351,7 @@ class UsbLinkForegroundService : Service() {
             if (session == null) stopSelfCleanly()
             return
         }
+        VoiceCommands.start(this)
         wirelessLog.log("start wireless: looking for '${target.name}' ${target.address}")
         stopping = false
         acquireWakeLock()
@@ -584,6 +588,7 @@ class UsbLinkForegroundService : Service() {
         sniffer?.stop()
         adbProbe?.stop()
         adbProbe = null
+        VoiceCommands.stop()
         releaseWakeLock()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()

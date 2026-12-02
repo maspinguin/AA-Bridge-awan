@@ -1,0 +1,348 @@
+package dev.caraalink.voice
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.view.KeyEvent
+import dev.caraalink.diagnostics.DiagnosticLogger
+import dev.caraalink.settings.AppSettings
+
+/**
+ * Hands-free next/previous/pause/play for cars whose steering-wheel media
+ * buttons never reach the phone (CarbitLink passes only volume and mute).
+ * Say the wake word and the command together, "halo awan, lagu berikutnya",
+ * or the wake word alone, wait for "Ya?", then the command.
+ *
+ * Runs Android's own speech recognizer in a loop, on-device when the phone
+ * has it, and sends the media key to whatever is playing. Steps aside while
+ * Android Auto has the mic open (Assistant) and during calls. Everything
+ * runs on the main thread.
+ */
+object VoiceCommands {
+
+    private const val AWAIT_COMMAND_MS = 8_000L
+    private const val SPEAK_TIMEOUT_MS = 5_000L
+    private const val UTTERANCE = "voice-reply"
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var context: Context? = null
+    private var logger: DiagnosticLogger? = null
+    private var recognizer: SpeechRecognizer? = null
+    private var onDevice = false
+    private var listening = false
+    private var aaMicOpen = false
+    private var speaking = false
+    /** Set once this listen acted, so its final result can't repeat what a partial already did. */
+    private var acted = false
+    private var awaitingUntil = 0L
+    private var failures = 0
+    private var lastLanguage = VoiceLanguage.ID
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var focus: AudioFocusRequest? = null
+
+    private val listenRunnable = Runnable { listen() }
+    private val speakTimeout = Runnable { doneSpeaking() }
+
+    /** Starts listening if the owner turned voice commands on; safe to call again. */
+    fun start(context: Context) {
+        handler.post {
+            if (this.context != null || !AppSettings.voiceCommands(context)) return@post
+            val app = context.applicationContext
+            val log = DiagnosticLogger(app, "voice")
+            if (app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                log.log("no microphone permission; voice commands off")
+                return@post
+            }
+            if (!SpeechRecognizer.isRecognitionAvailable(app)) {
+                log.log("no speech recognizer on this phone; voice commands off")
+                return@post
+            }
+            this.context = app
+            logger = log
+            onDevice = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(app)
+            failures = 0
+            awaitingUntil = 0
+            if (AppSettings.voiceReply(app)) {
+                tts = TextToSpeech(app) { status -> handler.post { ttsReady = status == TextToSpeech.SUCCESS } }.apply {
+                    setAudioAttributes(speechAttributes)
+                    setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) {}
+                        override fun onDone(utteranceId: String?) { handler.post { doneSpeaking() } }
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(utteranceId: String?) { handler.post { doneSpeaking() } }
+                    })
+                }
+            }
+            log.log("start wake=\"${AppSettings.voiceWakeWord(app)}\" language=${AppSettings.voiceLanguage(app) ?: "auto"} onDevice=$onDevice")
+            listenSoon(1_000)
+        }
+    }
+
+    fun stop() {
+        handler.post {
+            if (context == null) return@post
+            logger?.log("stop")
+            handler.removeCallbacks(listenRunnable)
+            handler.removeCallbacks(speakTimeout)
+            runCatching { recognizer?.destroy() }
+            recognizer = null
+            runCatching { tts?.shutdown() }
+            tts = null
+            ttsReady = false
+            releaseFocus()
+            listening = false
+            speaking = false
+            context = null
+        }
+    }
+
+    /** Android Auto opened (true) or closed its mic; while open, it has the mic to itself. */
+    fun setAaMicOpen(open: Boolean) {
+        handler.post {
+            aaMicOpen = open
+            if (open) cancelListening() else listenSoon(500)
+        }
+    }
+
+    private fun listenSoon(delayMs: Long) {
+        handler.removeCallbacks(listenRunnable)
+        handler.postDelayed(listenRunnable, delayMs)
+    }
+
+    private fun listen() {
+        val ctx = context ?: return
+        if (listening || aaMicOpen || speaking) return
+        if (inCall(ctx)) {
+            listenSoon(3_000)
+            return
+        }
+        val r = recognizer ?: createRecognizer(ctx)
+        acted = false
+        listening = true
+        runCatching { r.startListening(recognizerIntent(ctx)) }.onFailure {
+            listening = false
+            logger?.log("startListening failed: $it")
+            dropRecognizer()
+            retry()
+        }
+    }
+
+    private fun cancelListening() {
+        handler.removeCallbacks(listenRunnable)
+        if (listening) runCatching { recognizer?.cancel() }
+        listening = false
+    }
+
+    private fun createRecognizer(ctx: Context): SpeechRecognizer {
+        val r = if (onDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx)
+        } else {
+            SpeechRecognizer.createSpeechRecognizer(ctx)
+        }
+        r.setRecognitionListener(recognitionListener)
+        recognizer = r
+        return r
+    }
+
+    private fun dropRecognizer() {
+        runCatching { recognizer?.destroy() }
+        recognizer = null
+    }
+
+    private fun recognizerIntent(ctx: Context) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+        val language = AppSettings.voiceLanguage(ctx)
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        // Auto listens in Indonesian, which also writes English loanwords like "next" and "stop".
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE, (language ?: VoiceLanguage.ID).tag)
+        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+        putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, ctx.packageName)
+        // Auto: let the recognizer tell Indonesian from English itself where it can (Android 14+).
+        if (language == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val both = arrayListOf(VoiceLanguage.ID.tag, VoiceLanguage.EN.tag)
+            putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
+            putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, both)
+            putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
+            putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, both)
+        }
+    }
+
+    private val recognitionListener = object : RecognitionListener {
+        override fun onReadyForSpeech(params: Bundle?) {}
+        override fun onBeginningOfSpeech() {}
+        override fun onRmsChanged(rmsdB: Float) {}
+        override fun onBufferReceived(buffer: ByteArray?) {}
+        override fun onEndOfSpeech() {}
+        override fun onEvent(eventType: Int, params: Bundle?) {}
+
+        override fun onPartialResults(partialResults: Bundle?) = heard(partialResults, final = false)
+
+        override fun onResults(results: Bundle?) {
+            listening = false
+            failures = 0
+            heard(results, final = true)
+            listenSoon(250)
+        }
+
+        override fun onError(error: Int) {
+            // We cancelled this listen ourselves (Android Auto took the mic, or a reply is playing).
+            if (!listening) return
+            listening = false
+            when (error) {
+                // Nothing said, or nothing understood: the normal way a quiet listen ends.
+                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
+                    failures = 0
+                    listenSoon(250)
+                }
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
+                    logger?.log("recognizer has no microphone permission; voice commands off")
+                    stop()
+                }
+                SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> {
+                    if (onDevice) {
+                        // The on-device recognizer lacks this language pack; the regular one may still have it.
+                        logger?.log("on-device recognizer lacks the language (error $error); using the regular recognizer")
+                        onDevice = false
+                        dropRecognizer()
+                        listenSoon(250)
+                    } else {
+                        retry(error)
+                    }
+                }
+                SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT -> {
+                    dropRecognizer()
+                    retry(error)
+                }
+                else -> retry(error)
+            }
+        }
+    }
+
+    private fun retry(error: Int? = null) {
+        failures++
+        logger?.log("recognizer error ${error ?: "-"}, retry #$failures")
+        listenSoon((1_000L * failures).coerceAtMost(10_000L))
+    }
+
+    private fun heard(bundle: Bundle?, final: Boolean) {
+        val ctx = context ?: return
+        if (acted) return
+        val texts = bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+        if (texts.isEmpty()) return
+        val wake = AppSettings.voiceWakeWord(ctx)
+        val awaiting = SystemClock.elapsedRealtime() < awaitingUntil
+        val parsed = texts.map { it to VoiceCommandParser.parse(it, wake, awaiting) }
+        val command = parsed.firstOrNull { it.second.action != null }
+        if (command != null) {
+            val (text, result) = command
+            val action = result.action ?: return
+            acted = true
+            awaitingUntil = 0
+            val language = replyLanguage(ctx, result.language)
+            logger?.log("heard \"$text\" -> $action ($language)")
+            press(ctx, action)
+            if (!final) cancelListening()
+            say(reply(action, language), language)
+        } else if (final && parsed.any { it.second.woke }) {
+            // The wake word alone: answer, then take the next words as the command.
+            logger?.log("heard wake word alone: \"${texts.first()}\"")
+            awaitingUntil = SystemClock.elapsedRealtime() + AWAIT_COMMAND_MS
+            val language = replyLanguage(ctx, null)
+            say(if (language == VoiceLanguage.ID) "Ya?" else "Yes?", language)
+        }
+    }
+
+    /** A fixed language setting wins; Auto replies in the language the command was said in. */
+    private fun replyLanguage(ctx: Context, spoken: VoiceLanguage?): VoiceLanguage {
+        val language = AppSettings.voiceLanguage(ctx) ?: spoken ?: lastLanguage
+        lastLanguage = language
+        return language
+    }
+
+    private fun reply(action: MediaAction, language: VoiceLanguage): String = when (language) {
+        VoiceLanguage.ID -> when (action) {
+            MediaAction.NEXT -> "Lagu berikutnya"
+            MediaAction.PREVIOUS -> "Lagu sebelumnya"
+            MediaAction.PAUSE -> "Dijeda"
+            MediaAction.PLAY -> "Diputar"
+        }
+        VoiceLanguage.EN -> when (action) {
+            MediaAction.NEXT -> "Next song"
+            MediaAction.PREVIOUS -> "Previous song"
+            MediaAction.PAUSE -> "Paused"
+            MediaAction.PLAY -> "Playing"
+        }
+    }
+
+    /** Media keys go to the app that last played, the same one Android Auto shows. */
+    private fun press(ctx: Context, action: MediaAction) {
+        val code = when (action) {
+            MediaAction.NEXT -> KeyEvent.KEYCODE_MEDIA_NEXT
+            MediaAction.PREVIOUS -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            MediaAction.PAUSE -> KeyEvent.KEYCODE_MEDIA_PAUSE
+            MediaAction.PLAY -> KeyEvent.KEYCODE_MEDIA_PLAY
+        }
+        val audio = ctx.getSystemService(AudioManager::class.java) ?: return
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+    }
+
+    private val speechAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ASSISTANT)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+
+    /** Speaks [text] over lowered music, not listening meanwhile so the reply can't trigger itself. */
+    private fun say(text: String, language: VoiceLanguage) {
+        val engine = tts
+        if (engine == null || !ttsReady) {
+            listenSoon(250)
+            return
+        }
+        cancelListening()
+        speaking = true
+        engine.language = language.locale
+        context?.getSystemService(AudioManager::class.java)?.let { audio ->
+            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                .setAudioAttributes(speechAttributes).build()
+            if (audio.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focus = request
+        }
+        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE)
+        handler.postDelayed(speakTimeout, SPEAK_TIMEOUT_MS)
+    }
+
+    private fun doneSpeaking() {
+        handler.removeCallbacks(speakTimeout)
+        releaseFocus()
+        if (!speaking) return
+        speaking = false
+        listenSoon(250)
+    }
+
+    private fun releaseFocus() {
+        val request = focus ?: return
+        focus = null
+        context?.getSystemService(AudioManager::class.java)?.abandonAudioFocusRequest(request)
+    }
+
+    private fun inCall(ctx: Context): Boolean {
+        val mode = ctx.getSystemService(AudioManager::class.java)?.mode
+        return mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION || mode == AudioManager.MODE_RINGTONE
+    }
+}
