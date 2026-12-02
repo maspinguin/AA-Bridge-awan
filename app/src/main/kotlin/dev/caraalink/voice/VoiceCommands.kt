@@ -50,6 +50,9 @@ object VoiceCommands {
     private var acted = false
     private var awaitingUntil = 0L
     private var failures = 0
+    /** Listens that ended with nothing said; logged now and then to show the loop is alive. */
+    private var quietListens = 0
+    private var heardOnce = false
     private var lastLanguage = VoiceLanguage.ID
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -76,6 +79,8 @@ object VoiceCommands {
             logger = log
             onDevice = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(app)
             failures = 0
+            quietListens = 0
+            heardOnce = false
             awaitingUntil = 0
             if (AppSettings.voiceReply(app)) {
                 tts = TextToSpeech(app) { status -> handler.post { ttsReady = status == TextToSpeech.SUCCESS } }.apply {
@@ -184,7 +189,10 @@ object VoiceCommands {
     }
 
     private val recognitionListener = object : RecognitionListener {
-        override fun onReadyForSpeech(params: Bundle?) {}
+        override fun onReadyForSpeech(params: Bundle?) {
+            if (!heardOnce) logger?.log("listening (onDevice=$onDevice)")
+            heardOnce = true
+        }
         override fun onBeginningOfSpeech() {}
         override fun onRmsChanged(rmsdB: Float) {}
         override fun onBufferReceived(buffer: ByteArray?) {}
@@ -208,6 +216,7 @@ object VoiceCommands {
                 // Nothing said, or nothing understood: the normal way a quiet listen ends.
                 SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
                     failures = 0
+                    if (++quietListens % 50 == 0) logger?.log("$quietListens listens with nothing understood")
                     listenSoon(250)
                 }
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
@@ -237,6 +246,13 @@ object VoiceCommands {
     private fun retry(error: Int? = null) {
         failures++
         logger?.log("recognizer error ${error ?: "-"}, retry #$failures")
+        if (onDevice && failures >= 3) {
+            // Some phones offer an on-device recognizer that never works; Google's regular one usually does.
+            logger?.log("on-device recognizer keeps failing; using the regular recognizer")
+            onDevice = false
+            failures = 0
+            dropRecognizer()
+        }
         listenSoon((1_000L * failures).coerceAtMost(10_000L))
     }
 
@@ -248,6 +264,8 @@ object VoiceCommands {
         val wake = AppSettings.voiceWakeWord(ctx)
         val awaiting = SystemClock.elapsedRealtime() < awaitingUntil
         val parsed = texts.map { it to VoiceCommandParser.parse(it, wake, awaiting) }
+        // What was said in the car stays out of the log unless the owner turned on verbose logging.
+        if (final && AppSettings.voiceLogHeard(ctx)) logger?.log("heard ${texts.joinToString(" | ") { "\"$it\"" }}")
         val command = parsed.firstOrNull { it.second.action != null }
         if (command != null) {
             val (text, result) = command

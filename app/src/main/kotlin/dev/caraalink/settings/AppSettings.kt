@@ -204,6 +204,9 @@ object AppSettings {
     fun voiceReply(context: Context): Boolean =
         prefs(context).getBoolean("voice_reply", true)
 
+    fun voiceLogHeard(context: Context): Boolean =
+        prefs(context).getBoolean("voice_log_heard", false)
+
     fun updateAutoCheck(context: Context): Boolean =
         prefs(context).getBoolean("update_auto_check", true)
 }

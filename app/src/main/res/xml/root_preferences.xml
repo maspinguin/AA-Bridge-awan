@@ -118,6 +118,12 @@
             android:summary="Answers each command out loud, e.g. Lagu berikutnya"
             android:defaultValue="true"
             android:dependency="voice_commands" />
+        <SwitchPreferenceCompat
+            android:key="voice_log_heard"
+            android:title="Log what was heard"
+            android:summary="Writes every sentence the recognizer heard to the diagnostic log, to see why a command was missed. Turn off when done."
+            android:defaultValue="false"
+            android:dependency="voice_commands" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="Connection">
