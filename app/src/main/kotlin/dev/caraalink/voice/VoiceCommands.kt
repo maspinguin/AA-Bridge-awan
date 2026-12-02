@@ -43,6 +43,10 @@ object VoiceCommands {
     private var logger: DiagnosticLogger? = null
     private var recognizer: SpeechRecognizer? = null
     private var onDevice = false
+    /** Off once the phone said the language has no offline pack; Google's online recognizer then does it. */
+    private var preferOffline = true
+    /** Last resort: let the recognizer use the phone's own language instead of the one asked for. */
+    private var phoneLanguage = false
     private var listening = false
     private var aaMicOpen = false
     private var speaking = false
@@ -78,6 +82,8 @@ object VoiceCommands {
             this.context = app
             logger = log
             onDevice = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(app)
+            preferOffline = true
+            phoneLanguage = false
             failures = 0
             quietListens = 0
             heardOnce = false
@@ -173,10 +179,10 @@ object VoiceCommands {
         val language = AppSettings.voiceLanguage(ctx)
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         // Auto listens in Indonesian, which also writes English loanwords like "next" and "stop".
-        putExtra(RecognizerIntent.EXTRA_LANGUAGE, (language ?: VoiceLanguage.ID).tag)
+        if (!phoneLanguage) putExtra(RecognizerIntent.EXTRA_LANGUAGE, (language ?: VoiceLanguage.ID).tag)
         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-        putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOffline)
         putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, ctx.packageName)
         // Auto: let the recognizer tell Indonesian from English itself where it can (Android 14+).
         if (language == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -224,15 +230,27 @@ object VoiceCommands {
                     stop()
                 }
                 SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> {
-                    if (onDevice) {
-                        // The on-device recognizer lacks this language pack; the regular one may still have it.
-                        logger?.log("on-device recognizer lacks the language (error $error); using the regular recognizer")
-                        onDevice = false
-                        dropRecognizer()
-                        listenSoon(250)
-                    } else {
-                        retry(error)
+                    // Step down until the phone can do it: on-device, then offline, then online, then its own language.
+                    when {
+                        onDevice -> {
+                            logger?.log("on-device recognizer lacks the language (error $error); using the regular recognizer")
+                            onDevice = false
+                            dropRecognizer()
+                        }
+                        preferOffline -> {
+                            logger?.log("no offline pack for the language (error $error); recognizing online")
+                            preferOffline = false
+                        }
+                        !phoneLanguage -> {
+                            logger?.log("language unavailable even online (error $error); using the phone's own language")
+                            phoneLanguage = true
+                        }
+                        else -> {
+                            retry(error)
+                            return
+                        }
                     }
+                    listenSoon(250)
                 }
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT -> {
                     dropRecognizer()
