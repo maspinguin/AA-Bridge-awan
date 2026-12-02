@@ -24,8 +24,15 @@ import kotlin.math.abs
  * present (same as any other app's call audio) and the on-device mic
  * otherwise. `DEVICE_ONLY` explicitly turns Bluetooth SCO off first so a
  * paired BT device can't be picked even if connected.
+ *
+ * [prelude], 16kHz/16-bit/mono PCM, goes out first in place of the mic, at the
+ * mic's own pace: the wake word that opened Google Assistant, so it answers that.
  */
-class AaMicCapture(private val context: Context, private val onChunk: (ByteArray) -> Unit) {
+class AaMicCapture(
+    private val context: Context,
+    private val prelude: ByteArray? = null,
+    private val onChunk: (ByteArray) -> Unit,
+) {
 
     companion object {
         private const val SAMPLE_RATE = 16_000
@@ -71,6 +78,8 @@ class AaMicCapture(private val context: Context, private val onChunk: (ByteArray
             val buf = ByteArray(CHUNK_BYTES)
             var chunks = 0
             var peak = 0
+            var preludeAt = 0
+            if (prelude != null) logger.log("prelude ${prelude.size / 32} ms")
             while (running.get()) {
                 val n = rec.read(buf, 0, buf.size)
                 if (n <= 0) continue
@@ -84,6 +93,13 @@ class AaMicCapture(private val context: Context, private val onChunk: (ByteArray
                         logger.log("peak=$peak silenced=${rec.activeRecordingConfiguration?.isClientSilenced} device=${rec.routedDevice?.type}")
                     }
                     peak = 0
+                }
+                if (prelude != null && preludeAt < prelude.size) {
+                    val chunk = ByteArray(n)
+                    prelude.copyInto(chunk, 0, preludeAt, minOf(preludeAt + n, prelude.size))
+                    preludeAt += n
+                    onChunk(chunk)
+                    continue
                 }
                 onChunk(if (n == buf.size) buf.copyOf() else buf.copyOf(n))
             }

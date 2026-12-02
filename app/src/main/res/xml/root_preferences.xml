@@ -96,13 +96,19 @@
         <SwitchPreferenceCompat
             android:key="voice_commands"
             android:title="Voice commands"
-            android:summary="Say the wake word, then next, previous, pause or play. For cars whose steering-wheel media buttons don't reach the phone. Listens all the time while connected. Takes effect on the next connection."
+            android:summary="Say the wake word to open Google Assistant, or the wake word plus next, previous, pause or play. For cars whose steering-wheel media buttons don't reach the phone. Listens all the time while connected. Takes effect on the next connection."
             android:defaultValue="true" />
         <EditTextPreference
             android:key="voice_wake_word"
             android:title="Wake word"
             android:summary="e.g. halo awan"
             android:defaultValue="halo awan"
+            android:dependency="voice_commands" />
+        <SwitchPreferenceCompat
+            android:key="voice_wake_assistant"
+            android:title="Wake word opens Google Assistant"
+            android:summary="Say only the wake word and Android Auto opens Google Assistant, which hears the wake word too and greets you back. Off: answers Ya? and waits for a media command. Wake word plus next, previous, pause or play always works directly."
+            android:defaultValue="true"
             android:dependency="voice_commands" />
         <ListPreference
             android:key="voice_language"

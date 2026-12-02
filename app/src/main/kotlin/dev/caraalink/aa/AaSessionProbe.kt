@@ -270,6 +270,39 @@ class AaSessionProbe(
         sendTouch(listOf(Triple(x, y, pointerId)), 0, action)
     }
 
+    /**
+     * Presses and releases the head unit's voice button: `InputReport{timestamp=1,
+     * key_event=4 {keys=1 [{keycode=1, down=2, metastate=3, longpress=4}]}}`, as
+     * aasdk's ButtonEvent. Android Auto answers by opening Google Assistant and
+     * the mic channel. False when no session is running.
+     */
+    fun pressVoiceButton(): Boolean {
+        val channel = activeChannel ?: return false
+        runCatching {
+            touchExecutor.execute {
+                for (down in listOf(true, false)) {
+                    val key = AaProtobuf.Writer()
+                        .int(1, AaServiceDiscovery.KEYCODE_SEARCH)
+                        .bool(2, down)
+                        .int(3, 0)
+                        .bool(4, false)
+                        .build()
+                    val report = AaProtobuf.Writer()
+                        .varint(1, System.nanoTime() / 1000) // timestamp (us)
+                        .message(4, AaProtobuf.Writer().message(1, key).build())
+                        .build()
+                    runCatching {
+                        channel.sendChannelSpecific(AaServiceDiscovery.CHANNEL_INPUT_SOURCE, AaFraming.MSG_INPUT_REPORT, report)
+                    }.onFailure { Log.w(TAG, "pressVoiceButton failed", it) }
+                }
+            }
+        }.onFailure { return false } // Rejected once stop() ran.
+        logger.log("TX voice button (KEYCODE_SEARCH)")
+        return true
+    }
+
+    private val voiceButton: () -> Boolean = ::pressVoiceButton
+
     /** Makes a live phone send something, so the watchdog can tell a still screen from a dead session. */
     fun ping() {
         val channel = activeChannel ?: return
@@ -466,6 +499,7 @@ class AaSessionProbe(
             // send unprompted here -- we listen and decode.
             val channel = AaTlsChannel(engine, input, output, logger)
             activeChannel = channel
+            dev.caraalink.voice.VoiceCommands.assistantButton = voiceButton
 
             // AUTH_COMPLETE (PLAIN) immediately after the handshake.
             // openauto's AndroidAutoEntity::onHandshake() does exactly this:
@@ -709,7 +743,7 @@ class AaSessionProbe(
                         dev.caraalink.voice.VoiceCommands.setAaMicOpen(open)
                         if (open) {
                             micCapture?.stop()
-                            micCapture = AaMicCapture(context) { pcm ->
+                            micCapture = AaMicCapture(context, dev.caraalink.voice.VoiceCommands.takeAssistantPrompt()) { pcm ->
                                 val payload = ByteArray(8 + pcm.size)
                                 var ts = System.nanoTime() / 1000
                                 for (i in 7 downTo 0) { payload[i] = (ts and 0xFF).toByte(); ts = ts shr 8 }
@@ -810,6 +844,7 @@ class AaSessionProbe(
         } finally {
             isConnectionActive = false
             activeChannel = null
+            if (dev.caraalink.voice.VoiceCommands.assistantButton === voiceButton) dev.caraalink.voice.VoiceCommands.assistantButton = null
             cachedCodecConfig = null
             cachedKeyframe = null
             if (micCapture != null) dev.caraalink.voice.VoiceCommands.setAaMicOpen(false)

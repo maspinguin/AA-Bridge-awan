@@ -201,6 +201,10 @@ object AppSettings {
             else -> null
         }
 
+    /** The wake word alone opens Google Assistant in Android Auto instead of answering "Ya?". */
+    fun voiceWakeAssistant(context: Context): Boolean =
+        prefs(context).getBoolean("voice_wake_assistant", true)
+
     fun voiceReply(context: Context): Boolean =
         prefs(context).getBoolean("voice_reply", true)
 

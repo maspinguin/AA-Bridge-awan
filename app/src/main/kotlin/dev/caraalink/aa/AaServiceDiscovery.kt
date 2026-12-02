@@ -98,6 +98,8 @@ object AaServiceDiscovery {
     const val CHANNEL_GENERIC_NOTIFICATION = 17
     const val CHANNEL_WIFI_PROJECTION = 18
     const val CHANNEL_INPUT_SOURCE = 8
+    /** The steering-wheel voice button; Android Auto opens Google Assistant on it (openauto's MICROPHONE_1). */
+    const val KEYCODE_SEARCH = 84
 
     data class Config(
         val resolution: AaResolution = AaResolution.R1920X1080,
@@ -301,6 +303,7 @@ object AaServiceDiscovery {
             .build()
 
         val inputSource = AaProtobuf.Writer()
+            .int(1, KEYCODE_SEARCH)                  // keycodes_supported (repeated)
             .message(2, touchscreen)                 // touchscreen (repeated)
             .build()
 
