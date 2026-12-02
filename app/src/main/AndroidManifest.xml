@@ -33,6 +33,13 @@
          one-click head-unit-server start. -->
     <queries>
         <package android:name="com.google.android.projection.gearhead" />
+        <!-- Voice commands: without these, API 30+ hides the speech recognizer and TTS engine from us. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 
     <application
