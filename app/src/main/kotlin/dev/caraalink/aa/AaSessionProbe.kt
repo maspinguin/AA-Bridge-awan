@@ -741,6 +741,7 @@ class AaSessionProbe(
                         val response = AaProtobuf.Writer().int(1, 0).int(2, 0).build() // status=SUCCESS, session_id=0
                         channel.sendChannelSpecific(message.channelId, AaFraming.MSG_MEDIA_MICROPHONE_REQUEST, response)
                         dev.caraalink.voice.VoiceCommands.setAaMicOpen(open)
+                        dev.caraalink.voice.AssistantDucking.setAaMicOpen(context, open)
                         if (open) {
                             micCapture?.stop()
                             micCapture = AaMicCapture(context, dev.caraalink.voice.VoiceCommands.takeAssistantPrompt()) { pcm ->
@@ -847,7 +848,10 @@ class AaSessionProbe(
             if (dev.caraalink.voice.VoiceCommands.assistantButton === voiceButton) dev.caraalink.voice.VoiceCommands.assistantButton = null
             cachedCodecConfig = null
             cachedKeyframe = null
-            if (micCapture != null) dev.caraalink.voice.VoiceCommands.setAaMicOpen(false)
+            if (micCapture != null) {
+                dev.caraalink.voice.VoiceCommands.setAaMicOpen(false)
+                dev.caraalink.voice.AssistantDucking.setAaMicOpen(context, false)
+            }
             micCapture?.stop()
             micCapture = null
             audioPlayer?.stop()
