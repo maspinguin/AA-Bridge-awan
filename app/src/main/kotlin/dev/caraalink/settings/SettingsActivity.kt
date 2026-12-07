@@ -60,6 +60,8 @@ class SettingsActivity : AppCompatActivity() {
             }
             findPreference<Preference>("voice_download_packs")?.setOnPreferenceClickListener {
                 val asked = dev.caraalink.voice.VoiceCommands.downloadLanguagePacks(requireContext())
+                // Try on-device again next drive, now that the packs may arrive.
+                if (asked) dev.caraalink.settings.AppSettings.setVoiceRecognizerStep(requireContext(), 0)
                 Toast.makeText(
                     requireContext(),
                     if (asked) "Asked the phone to download the speech packs. Check its notifications." else "This phone can't download them from here (Android 13+ only). Use Google app → Settings → Voice → Offline speech recognition.",

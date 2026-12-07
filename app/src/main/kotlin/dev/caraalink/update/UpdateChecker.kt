@@ -70,7 +70,8 @@ object UpdateChecker {
         val body = get("https://api.github.com/repos/$OWNER/$REPO/releases/latest") ?: return null
         val json = JSONObject(body)
         val tag = json.getString("tag_name").removePrefix("v")
-        if (tag == BuildConfig.VERSION_NAME) return null
+        // Releases are AA Bridge's own, so compare against the release this mod builds on.
+        if (tag == BuildConfig.BASE_VERSION) return null
         return UpdateInfo("Update available: v$tag", json.getString("html_url"), apkAssetUrl(json))
     }
 

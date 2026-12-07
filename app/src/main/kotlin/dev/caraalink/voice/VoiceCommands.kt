@@ -47,6 +47,21 @@ object VoiceCommands {
     private const val PROMPT_LEAD_MS = 300
     private const val PROMPT_UTTERANCE = "assistant-prompt"
     private const val PROMPT_FILE = "assistant-prompt.wav"
+    /** The wake word alone, written out once at start so Assistant opens without waiting on TTS. */
+    private const val WAKE_PROMPT_UTTERANCE = "wake-prompt"
+    private const val WAKE_PROMPT_FILE = "wake-prompt.wav"
+    /**
+     * Quiet after a partial result that held only the wake word before acting on it. The
+     * recognizer's own end-of-speech wait, before its final result, takes a second or two longer.
+     */
+    private const val WAKE_SETTLE_MS = 800L
+    /**
+     * Wait after the session starts before the recognizer and TTS start: the car link, Android
+     * Auto and the music are all starting then, and nobody gives a command in the first seconds.
+     */
+    private const val START_DELAY_MS = 8_000L
+    /** Gap between one listen ending and the next; words said in it are lost. */
+    private const val RELISTEN_MS = 100L
     private const val SPEAK_TIMEOUT_MS = 5_000L
     private const val UTTERANCE = "voice-reply"
 
@@ -56,6 +71,11 @@ object VoiceCommands {
 
     /** The wake word as 16kHz PCM, waiting for Android Auto to open its mic; see [takeAssistantPrompt]. */
     private val assistantPrompt = AtomicReference<ByteArray?>(null)
+    /** [wakePromptWord] written out by TTS ahead of time, as 16kHz PCM; null until ready. */
+    private var wakePrompt: ByteArray? = null
+    private var wakePromptWord: String? = null
+    /** The latest partial result that held only the wake word; acted on after [WAKE_SETTLE_MS] of quiet. */
+    private var settlingWake: String? = null
 
     private val handler = Handler(Looper.getMainLooper())
     private var context: Context? = null
@@ -88,6 +108,12 @@ object VoiceCommands {
     private const val PACK_DOWNLOAD_WAIT_MS = 15_000L
 
     private val listenRunnable = Runnable { listen() }
+    private val wakeSettled = Runnable {
+        val ctx = context
+        val text = settlingWake
+        settlingWake = null
+        if (ctx != null && text != null && listening && !acted) wakeAlone(ctx, text, wakeOnly = true)
+    }
     private val speakTimeout = Runnable { doneSpeaking() }
     private val assistantTimeout = Runnable {
         if (!assistantPending) return@Runnable
@@ -117,41 +143,57 @@ object VoiceCommands {
             }
             this.context = app
             logger = log
-            onDevice = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(app)
-            preferOffline = true
-            phoneLanguage = false
+            val step = AppSettings.voiceRecognizerStep(app)
+            onDevice = step < 1 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(app)
+            preferOffline = step < 2
+            phoneLanguage = step >= 3
             failures = 0
             quietListens = 0
             heardOnce = false
             awaitingUntil = 0
-            // Also speaks the wake word into Assistant, so it's needed without spoken replies too.
-            if (AppSettings.voiceReply(app) || AppSettings.voiceWakeAssistant(app)) {
-                tts = TextToSpeech(app) { status -> handler.post { ttsReady = status == TextToSpeech.SUCCESS } }.apply {
-                    setAudioAttributes(speechAttributes)
-                    setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                        override fun onStart(utteranceId: String?) {}
-                        override fun onDone(utteranceId: String?) { handler.post { utteranceEnded(utteranceId, ok = true) } }
-                        @Deprecated("Deprecated in Java")
-                        override fun onError(utteranceId: String?) { handler.post { utteranceEnded(utteranceId, ok = false) } }
-                    })
-                }
-            }
-            log.log("start wake=\"${AppSettings.voiceWakeWord(app)}\" language=${AppSettings.voiceLanguage(app) ?: "auto"} onDevice=$onDevice")
-            listenSoon(1_000)
+            log.log("start wake=\"${AppSettings.voiceWakeWord(app)}\" language=${AppSettings.voiceLanguage(app) ?: "auto"} onDevice=$onDevice step=$step")
+            handler.postDelayed(warmUp, START_DELAY_MS)
         }
+    }
+
+    private val warmUp = Runnable {
+        val app = context ?: return@Runnable
+        // Also speaks the wake word into Assistant, so it's needed without spoken replies too.
+        if (AppSettings.voiceReply(app) || AppSettings.voiceWakeAssistant(app)) {
+            tts = TextToSpeech(app) { status ->
+                handler.post {
+                    ttsReady = status == TextToSpeech.SUCCESS
+                    if (ttsReady && AppSettings.voiceWakeAssistant(app)) prepareWakePrompt(app)
+                }
+            }.apply {
+                setAudioAttributes(speechAttributes)
+                setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {}
+                    override fun onDone(utteranceId: String?) { handler.post { utteranceEnded(utteranceId, ok = true) } }
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) { handler.post { utteranceEnded(utteranceId, ok = false) } }
+                })
+            }
+        }
+        listen()
     }
 
     fun stop() {
         handler.post {
             if (context == null) return@post
             logger?.log("stop")
+            handler.removeCallbacks(warmUp)
             handler.removeCallbacks(listenRunnable)
             handler.removeCallbacks(speakTimeout)
             handler.removeCallbacks(assistantTimeout)
             handler.removeCallbacks(pressWithoutPrompt)
+            handler.removeCallbacks(wakeSettled)
+            settlingWake = null
             assistantPending = false
             synthesizing = false
             assistantPrompt.set(null)
+            wakePrompt = null
+            wakePromptWord = null
             runCatching { recognizer?.destroy() }
             recognizer = null
             runCatching { tts?.shutdown() }
@@ -229,6 +271,8 @@ object VoiceCommands {
 
     private fun cancelListening() {
         handler.removeCallbacks(listenRunnable)
+        handler.removeCallbacks(wakeSettled)
+        settlingWake = null
         if (listening) runCatching { recognizer?.cancel() }
         listening = false
     }
@@ -282,22 +326,33 @@ object VoiceCommands {
         override fun onPartialResults(partialResults: Bundle?) = heard(partialResults, final = false)
 
         override fun onResults(results: Bundle?) {
+            handler.removeCallbacks(wakeSettled)
+            settlingWake = null
             listening = false
             failures = 0
             heard(results, final = true)
-            listenSoon(250)
+            listenSoon(RELISTEN_MS)
         }
 
         override fun onError(error: Int) {
             // We cancelled this listen ourselves (Android Auto took the mic, or a reply is playing).
             if (!listening) return
+            // A listen that ends right after the wake word still answers it, which also listens again.
+            val wake = settlingWake
+            if (wake != null) {
+                handler.removeCallbacks(wakeSettled)
+                settlingWake = null
+                listening = false
+                context?.let { wakeAlone(it, wake, wakeOnly = true) }
+                return
+            }
             listening = false
             when (error) {
                 // Nothing said, or nothing understood: the normal way a quiet listen ends.
                 SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
                     failures = 0
                     if (++quietListens % 50 == 0) logger?.log("$quietListens listens with nothing understood")
-                    listenSoon(250)
+                    listenSoon(RELISTEN_MS)
                 }
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
                     logger?.log("recognizer has no microphone permission; voice commands off")
@@ -309,6 +364,7 @@ object VoiceCommands {
                         onDevice -> {
                             logger?.log("on-device recognizer lacks the language (error $error); using the regular recognizer")
                             onDevice = false
+                            rememberStep(1)
                             dropRecognizer()
                             // Fetch the pack for next time; this drive goes on with the regular recognizer.
                             context?.let { downloadLanguagePacks(it) }
@@ -316,10 +372,12 @@ object VoiceCommands {
                         preferOffline -> {
                             logger?.log("no offline pack for the language (error $error); recognizing online")
                             preferOffline = false
+                            rememberStep(2)
                         }
                         !phoneLanguage -> {
                             logger?.log("language unavailable even online (error $error); using the phone's own language")
                             phoneLanguage = true
+                            rememberStep(3)
                         }
                         else -> {
                             retry(error)
@@ -345,9 +403,15 @@ object VoiceCommands {
             logger?.log("on-device recognizer keeps failing; using the regular recognizer")
             onDevice = false
             failures = 0
+            rememberStep(1)
             dropRecognizer()
         }
         listenSoon((1_000L * failures).coerceAtMost(10_000L))
+    }
+
+    private fun rememberStep(step: Int) {
+        val ctx = context ?: return
+        if (step > AppSettings.voiceRecognizerStep(ctx)) AppSettings.setVoiceRecognizerStep(ctx, step)
     }
 
     private fun heard(bundle: Bundle?, final: Boolean) {
@@ -364,6 +428,8 @@ object VoiceCommands {
         if (command != null) {
             val (text, result) = command
             val action = result.action ?: return
+            handler.removeCallbacks(wakeSettled)
+            settlingWake = null
             acted = true
             awaitingUntil = 0
             val language = replyLanguage(ctx, result.language)
@@ -372,13 +438,26 @@ object VoiceCommands {
             if (!final) cancelListening()
             say(reply(action, language), language)
         } else if (final && parsed.any { it.second.woke }) {
-            logger?.log("heard wake word alone: \"${texts.first()}\"")
-            if (AppSettings.voiceWakeAssistant(ctx) && openAssistant(ctx, texts.first())) return
-            // Answer, then take the next words as the command.
-            awaitingUntil = SystemClock.elapsedRealtime() + AWAIT_COMMAND_MS
-            val language = replyLanguage(ctx, null)
-            say(if (language == VoiceLanguage.ID) "Ya?" else "Yes?", language)
+            wakeAlone(ctx, texts.first(), wakeOnly = parsed.first().second.wakeOnly)
+        } else if (!final) {
+            // Just the wake word so far: answer it once the speaker goes quiet, not when the
+            // recognizer finally ends the listen. Anything more said meanwhile waits for that.
+            handler.removeCallbacks(wakeSettled)
+            settlingWake = texts.first().takeIf { parsed.first().second.wakeOnly }
+            if (settlingWake != null) handler.postDelayed(wakeSettled, WAKE_SETTLE_MS)
         }
+    }
+
+    /** The wake word without a media command: open Google Assistant with [said], or answer and await the command. */
+    private fun wakeAlone(ctx: Context, said: String, wakeOnly: Boolean) {
+        acted = true
+        logger?.log("heard wake word alone: \"$said\"")
+        if (AppSettings.voiceWakeAssistant(ctx) && openAssistant(ctx, said, wakeOnly)) return
+        // Answer, then take the next words as the command.
+        awaitingUntil = SystemClock.elapsedRealtime() + AWAIT_COMMAND_MS
+        val language = replyLanguage(ctx, null)
+        cancelListening()
+        say(if (language == VoiceLanguage.ID) "Ya?" else "Yes?", language)
     }
 
     /**
@@ -386,7 +465,7 @@ object VoiceCommands {
      * wake word, written out by TTS first so they can be replayed into its mic.
      * False when no Android Auto session is running.
      */
-    private fun openAssistant(ctx: Context, said: String): Boolean {
+    private fun openAssistant(ctx: Context, said: String, wakeOnly: Boolean): Boolean {
         if (assistantButton == null) return false
         cancelListening()
         acted = true
@@ -394,6 +473,11 @@ object VoiceCommands {
         assistantPending = true
         handler.removeCallbacks(assistantTimeout)
         handler.postDelayed(assistantTimeout, ASSISTANT_OPEN_MS)
+        val ready = wakePrompt
+        if (wakeOnly && ready != null && wakePromptWord == AppSettings.voiceWakeWord(ctx)) {
+            pressAssistant(ready)
+            return true
+        }
         val engine = tts
         if (engine != null && ttsReady) {
             engine.language = (AppSettings.voiceLanguage(ctx) ?: lastLanguage).locale
@@ -408,7 +492,24 @@ object VoiceCommands {
         return true
     }
 
+    /** Writes the wake word out with TTS now, so saying it alone later opens Assistant at once. */
+    private fun prepareWakePrompt(ctx: Context) {
+        val engine = tts ?: return
+        val word = AppSettings.voiceWakeWord(ctx)
+        engine.language = (AppSettings.voiceLanguage(ctx) ?: lastLanguage).locale
+        if (engine.synthesizeToFile(word, Bundle(), File(ctx.cacheDir, WAKE_PROMPT_FILE), WAKE_PROMPT_UTTERANCE) == TextToSpeech.SUCCESS) {
+            wakePromptWord = word
+        }
+    }
+
     private fun utteranceEnded(utteranceId: String?, ok: Boolean) {
+        if (utteranceId == WAKE_PROMPT_UTTERANCE) {
+            val file = File(context?.cacheDir ?: return, WAKE_PROMPT_FILE)
+            wakePrompt = if (ok) runCatching { WavPcm.to16kMono(file.readBytes(), PROMPT_LEAD_MS) }.getOrNull() else null
+            file.delete()
+            logger?.log(if (wakePrompt != null) "wake word ready for Google Assistant" else "wake word synthesis failed; written out on each use")
+            return
+        }
         if (utteranceId != PROMPT_UTTERANCE) {
             doneSpeaking()
             return

@@ -105,6 +105,8 @@ class DiagnosticLogger(private val context: Context, private val tag: String) {
 
     companion object {
         private const val MAX_BYTES_PER_FILE = 4L * 1024 * 1024 // 4 MiB, then roll over
+        /** Log files kept, the current one included. */
+        private const val MAX_FILES = 5
         private val TIMESTAMP_FORMAT = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US)
 
         // One thread owns the file and callers only enqueue, so the AA receive loop
@@ -127,6 +129,9 @@ class DiagnosticLogger(private val context: Context, private val tag: String) {
             out?.close()
             val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
             val file = File(logDir(context), "caraalink-$stamp.log")
+            // Rolled-over files used to pile up forever; on a nearly full phone that slows every write, music included.
+            logDir(context).listFiles()?.filter { it != file }?.sortedByDescending { it.name }
+                ?.drop(MAX_FILES - 1)?.forEach { it.delete() }
             out = BufferedWriter(FileWriter(file, true))
             bytesWritten = file.length()
             return file.also { currentFileRef = it }

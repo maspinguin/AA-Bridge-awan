@@ -24,7 +24,9 @@ android {
         minSdk = 29
         targetSdk = 34
         versionCode = 7
-        versionName = "1.3.0"
+        // maspinguin's mod has its own version; BASE_VERSION is the AA Bridge release it builds on.
+        versionName = "1.0.0"
+        buildConfigField("String", "BASE_VERSION", "\"1.3.0\"")
         buildConfigField("String", "GIT_SHA", "\"${gitSha()}\"")
     }
 

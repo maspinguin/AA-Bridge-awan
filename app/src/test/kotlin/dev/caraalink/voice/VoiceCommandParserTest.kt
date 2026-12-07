@@ -38,7 +38,16 @@ class VoiceCommandParserTest {
 
     @Test
     fun `wake word alone wakes with no action`() {
-        assertEquals(Heard(true, null, null), parse("halo awan"))
+        assertEquals(Heard(true, null, null, wakeOnly = true), parse("halo awan"))
+        assertEquals(Heard(true, null, null, wakeOnly = false), parse("halo awan navigasi ke rumah"))
+    }
+
+    @Test
+    fun `short and misheard next and previous`() {
+        assertEquals(MediaAction.NEXT, parse("halo awan nex").action)
+        assertEquals(MediaAction.NEXT, parse("halo awan neks").action)
+        assertEquals(MediaAction.NEXT, parse("halo awan lewati").action)
+        assertEquals(MediaAction.PREVIOUS, parse("halo awan prev").action)
     }
 
     @Test

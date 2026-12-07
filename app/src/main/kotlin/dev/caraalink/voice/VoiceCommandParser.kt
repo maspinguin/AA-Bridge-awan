@@ -9,8 +9,11 @@ enum class VoiceLanguage(val tag: String, val locale: Locale) {
 
 enum class MediaAction { NEXT, PREVIOUS, PAUSE, PLAY }
 
-/** What one recognizer transcript held: the wake word, a media action, and the language that action was said in. */
-data class Heard(val woke: Boolean, val action: MediaAction?, val language: VoiceLanguage?)
+/**
+ * What one recognizer transcript held: the wake word, a media action, and the language that action was said in.
+ * [wakeOnly] is the wake word with nothing after it.
+ */
+data class Heard(val woke: Boolean, val action: MediaAction?, val language: VoiceLanguage?, val wakeOnly: Boolean = false)
 
 /**
  * Turns a recognizer transcript like "halo awan lagu berikutnya" into a [Heard].
@@ -28,9 +31,10 @@ object VoiceCommandParser {
 
     // Checked in this order: "putar lagu sebelumnya" is PREVIOUS, not PLAY.
     private val PHRASES = phrases(MediaAction.PREVIOUS, VoiceLanguage.ID, "lagu sebelumnya", "sebelumnya", "mundur", "kembali") +
-        phrases(MediaAction.PREVIOUS, VoiceLanguage.EN, "previous", "last song", "go back", "back") +
-        phrases(MediaAction.NEXT, VoiceLanguage.ID, "lagu berikutnya", "lagu selanjutnya", "berikutnya", "selanjutnya", "ganti lagu", "lanjut") +
-        phrases(MediaAction.NEXT, VoiceLanguage.EN, "next", "skip") +
+        phrases(MediaAction.PREVIOUS, VoiceLanguage.EN, "previous", "previus", "prev", "last song", "go back", "back") +
+        phrases(MediaAction.NEXT, VoiceLanguage.ID, "lagu berikutnya", "lagu selanjutnya", "berikutnya", "selanjutnya", "ganti lagu", "lanjut", "lewati") +
+        // The Indonesian recognizer often writes "next" as "nex" or "neks".
+        phrases(MediaAction.NEXT, VoiceLanguage.EN, "next", "nex", "neks", "skip") +
         phrases(MediaAction.PAUSE, VoiceLanguage.ID, "jeda", "berhenti", "hentikan", "diam") +
         phrases(MediaAction.PAUSE, VoiceLanguage.EN, "pause", "stop") +
         phrases(MediaAction.PLAY, VoiceLanguage.ID, "lanjutkan", "putar", "mainkan", "nyalakan musik") +
@@ -54,7 +58,7 @@ object VoiceCommandParser {
             else -> return Heard(woke = false, action = null, language = null)
         }
         val phrase = PHRASES.firstOrNull { contains(rest, it.words) }
-        return Heard(woke = afterWake != null, action = phrase?.action, language = phrase?.language)
+        return Heard(woke = afterWake != null, action = phrase?.action, language = phrase?.language, wakeOnly = afterWake == words.size)
     }
 
     /** Index just past the wake word in [words], or null when it isn't there. */

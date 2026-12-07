@@ -163,17 +163,17 @@ fun DashLink(text: String, onClick: () -> Unit) {
     )
 }
 
-/** The author's name, under the wordmark and at the foot of Settings. */
+/** Who modified this build, under the wordmark and at the foot of Settings; About credits the original author. */
 @Composable
 fun Byline(modifier: Modifier = Modifier) {
     // The build in every screenshot a user sends.
     Text(
-        "${stringResource(R.string.made_by)} · v${dev.caraalink.BuildConfig.VERSION_NAME} (${dev.caraalink.BuildConfig.GIT_SHA})",
+        "${stringResource(R.string.about_modified_by)} · v${dev.caraalink.BuildConfig.VERSION_NAME} (${dev.caraalink.BuildConfig.GIT_SHA})",
         modifier, color = Dash.Muted, fontSize = 11.sp,
     )
 }
 
-/** "AA BRIDGE" wordmark with the settings gear. */
+/** "HALO AWAN" wordmark with the settings gear. */
 @Composable
 fun DashTopBar(onOpenSettings: () -> Unit) {
     Row(

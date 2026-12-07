@@ -86,7 +86,6 @@ class MainActivity : ComponentActivity() {
                         onBack = back,
                         onHelp = { fromSettings = true; screen = Screen.HELP },
                         onAbout = { fromSettings = true; screen = Screen.ABOUT },
-                        onSupport = { supportPopup = true },
                     )
                     Screen.HELP -> HelpScreen(onBack = back, onRunSetup = { fromSettings = false; screen = Screen.SETUP })
                     Screen.ABOUT -> AboutScreen(onBack = back)
@@ -191,11 +190,11 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         val helped = AppSettings.supportHelped(this)
         val supported = AppSettings.supported(this)
-        supportBanner = helped
+        supportBanner = helped && SupportAsk.ASKS_ENABLED
         val byCar = carLaunchPending
         carLaunchPending = false
         val now = System.currentTimeMillis()
-        if (!byCar && SupportAsk.isDue(helped, supported, AppSettings.supportPopupShownAt(this), now)) {
+        if (SupportAsk.ASKS_ENABLED && !byCar && SupportAsk.isDue(helped, supported, AppSettings.supportPopupShownAt(this), now)) {
             supportPopup = true
             AppSettings.setSupportPopupShownAt(this, now)
         }

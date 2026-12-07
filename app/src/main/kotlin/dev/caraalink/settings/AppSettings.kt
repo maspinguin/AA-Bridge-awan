@@ -212,6 +212,13 @@ object AppSettings {
     fun voicePacksRequested(context: Context): Boolean = prefs(context).getBoolean("voice_packs_requested", false)
     fun setVoicePacksRequested(context: Context) = prefs(context).edit().putBoolean("voice_packs_requested", true).apply()
 
+    /**
+     * How far the speech recognizer had to step down on this phone, so the next drive starts there
+     * instead of failing through the steps again: 0 on-device, 1 regular, 2 online, 3 the phone's own language.
+     */
+    fun voiceRecognizerStep(context: Context): Int = prefs(context).getInt("voice_recognizer_step", 0)
+    fun setVoiceRecognizerStep(context: Context, step: Int) = prefs(context).edit().putInt("voice_recognizer_step", step).apply()
+
     fun voiceLogHeard(context: Context): Boolean =
         prefs(context).getBoolean("voice_log_heard", false)
 

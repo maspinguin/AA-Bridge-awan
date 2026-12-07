@@ -10,6 +10,8 @@ object SupportAsk {
     const val INTERVAL_MS = 30L * 24 * 60 * 60 * 1000
     // Weekly on the car: drivers who never open the app only get asked there.
     const val CAR_PAGE_INTERVAL_MS = 7L * 24 * 60 * 60 * 1000
+    /** Off in maspinguin's mod: no pop-up, banner or car page; About still links the original author's support page. */
+    const val ASKS_ENABLED = false
 
     // InstaPay purple sampled from its QR export; PayPal's gold button.
     val INSTAPAY_COLOR: Int = 0xFF552B78.toInt()
