@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the labels; the *_values arrays stay in values/arrays.xml. -->
+<resources>
+    <string-array name="resolution_mode_entries">
+        <item>Ikuti head unit (otomatis)</item>
+        <item>Kustom</item>
+    </string-array>
+
+    <string-array name="car_orientation_entries">
+        <item>Deteksi otomatis dari mobil</item>
+        <item>Landscape (layar lebar)</item>
+        <item>Portrait (layar tinggi)</item>
+    </string-array>
+
+    <string-array name="aa_fill_mode_entries">
+        <item>Fit (tampil semua, ada bar hitam)</item>
+        <item>Fill (penuh sampai tepi, terpotong sedikit)</item>
+    </string-array>
+
+    <string-array name="voice_language_entries">
+        <item>Otomatis (Indonesia atau Inggris)</item>
+        <item>Bahasa Indonesia</item>
+        <item>English</item>
+    </string-array>
+
+    <string-array name="aa_audio_route_entries">
+        <item>Bluetooth kalau tersambung, selain itu HP</item>
+        <item>Selalu mic/speaker HP</item>
+        <item>HP memutar musik dan suara sendiri (lewat Bluetooth HP ke mobil)</item>
+    </string-array>
+
+    <string-array name="usb_role_entries">
+        <item>Otomatis (pasti: aksesori)</item>
+        <item>Paksa aksesori</item>
+        <item>Paksa host</item>
+    </string-array>
+</resources>

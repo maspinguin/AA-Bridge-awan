@@ -34,7 +34,7 @@ class SettingsActivity : AppCompatActivity() {
                 updateDpiSummary()
                 val reconnect = dev.caraalink.aa.AaReconnectBus.onVideoSettingsChanged
                 if (reconnect != null) {
-                    Toast.makeText(requireContext(), "Reconnecting Android Auto with the new setting…", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(requireContext(), dev.caraalink.R.string.toast_reconnecting_aa, Toast.LENGTH_SHORT).show()
                     reconnect()
                 }
             }
@@ -64,7 +64,7 @@ class SettingsActivity : AppCompatActivity() {
                 if (asked) dev.caraalink.settings.AppSettings.setVoiceRecognizerStep(requireContext(), 0)
                 Toast.makeText(
                     requireContext(),
-                    if (asked) "Asked the phone to download the speech packs. Check its notifications." else "This phone can't download them from here (Android 13+ only). Use Google app → Settings → Voice → Offline speech recognition.",
+                    if (asked) dev.caraalink.R.string.voice_packs_asked else dev.caraalink.R.string.voice_packs_unavailable,
                     Toast.LENGTH_LONG,
                 ).show()
                 true
@@ -82,9 +82,9 @@ class SettingsActivity : AppCompatActivity() {
         private fun showCarProfilesDialog() {
             val context = requireContext()
             val profiles = CarProfiles.listProfiles(context)
-            val items = (profiles + "+ Save current settings as...").toTypedArray()
+            val items = (profiles + getString(dev.caraalink.R.string.profiles_save_new)).toTypedArray()
             android.app.AlertDialog.Builder(context)
-                .setTitle("Car profiles")
+                .setTitle(dev.caraalink.R.string.pref_car_profiles_title)
                 .setItems(items) { _, index ->
                     if (index == profiles.size) {
                         promptSaveProfile()
@@ -92,24 +92,24 @@ class SettingsActivity : AppCompatActivity() {
                         showProfileActionsDialog(profiles[index])
                     }
                 }
-                .setNegativeButton("Close", null)
+                .setNegativeButton(dev.caraalink.R.string.action_close, null)
                 .show()
         }
 
         private fun promptSaveProfile() {
             val context = requireContext()
-            val input = android.widget.EditText(context).apply { hint = "e.g. My Car" }
+            val input = android.widget.EditText(context).apply { hint = getString(dev.caraalink.R.string.profiles_name_hint) }
             android.app.AlertDialog.Builder(context)
-                .setTitle("Save current settings as")
+                .setTitle(dev.caraalink.R.string.profiles_save_as)
                 .setView(input)
-                .setPositiveButton("Save") { _, _ ->
+                .setPositiveButton(dev.caraalink.R.string.action_save) { _, _ ->
                     val name = input.text.toString().trim()
                     if (name.isNotEmpty()) {
                         CarProfiles.saveProfile(context, name)
-                        Toast.makeText(context, "Saved \"$name\"", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, getString(dev.caraalink.R.string.profiles_saved, name), Toast.LENGTH_SHORT).show()
                     }
                 }
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(dev.caraalink.R.string.action_cancel, null)
                 .show()
         }
 
@@ -117,16 +117,16 @@ class SettingsActivity : AppCompatActivity() {
             val context = requireContext()
             android.app.AlertDialog.Builder(context)
                 .setTitle(name)
-                .setItems(arrayOf("Load", "Delete")) { _, which ->
+                .setItems(arrayOf(getString(dev.caraalink.R.string.action_load), getString(dev.caraalink.R.string.action_delete))) { _, which ->
                     if (which == 0) {
                         CarProfiles.loadProfile(context, name)
-                        Toast.makeText(context, "Loaded \"$name\" -- reconnecting if AA is active", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, getString(dev.caraalink.R.string.profiles_loaded, name), Toast.LENGTH_SHORT).show()
                     } else {
                         CarProfiles.deleteProfile(context, name)
-                        Toast.makeText(context, "Deleted \"$name\"", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, getString(dev.caraalink.R.string.profiles_deleted, name), Toast.LENGTH_SHORT).show()
                     }
                 }
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(dev.caraalink.R.string.action_cancel, null)
                 .show()
         }
 
@@ -143,9 +143,9 @@ class SettingsActivity : AppCompatActivity() {
             val context = requireContext()
             val config = dev.caraalink.aa.AaServiceDiscovery.configFromSettings(context)
             findPreference<androidx.preference.SwitchPreferenceCompat>("video_dpi_auto")?.summary =
-                "Scale density to the chosen resolution (currently sending density=${config.density})"
+                getString(dev.caraalink.R.string.pref_video_dpi_auto_summary_current, config.density)
             findPreference<Preference>("video_dpi_manual")?.summary =
-                "Only used when auto-detect is off (currently sending density=${config.density})"
+                getString(dev.caraalink.R.string.pref_video_dpi_manual_summary_current, config.density)
         }
     }
 }

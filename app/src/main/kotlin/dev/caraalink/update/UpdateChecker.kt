@@ -15,6 +15,7 @@ import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
 import dev.caraalink.BuildConfig
+import dev.caraalink.R
 import dev.caraalink.diagnostics.DiagnosticLogger
 import dev.caraalink.settings.AppSettings
 import org.json.JSONObject
@@ -34,7 +35,7 @@ object UpdateChecker {
     private const val NOTIFICATION_ID = 4
 
     /** [apkUrl] is null if the release has no `.apk` asset attached (nothing to auto-download). */
-    private data class UpdateInfo(val title: String, val htmlUrl: String, val apkUrl: String?)
+    private data class UpdateInfo(val version: String, val htmlUrl: String, val apkUrl: String?)
 
     private fun logger(context: Context) = DiagnosticLogger(context, "update-checker")
 
@@ -52,9 +53,9 @@ object UpdateChecker {
             logger(context).log("update check: ${result.exceptionOrNull() ?: outcome ?: "up to date"}")
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 when {
-                    result.isFailure -> if (manual) toast(context, "Update check failed: ${result.exceptionOrNull()?.message}")
+                    result.isFailure -> if (manual) toast(context, context.getString(R.string.update_check_failed, result.exceptionOrNull()?.message))
                     outcome != null -> promptUpdate(context, outcome)
-                    manual -> toast(context, "Already on the latest release")
+                    manual -> toast(context, context.getString(R.string.update_latest))
                 }
             }
         }, "UpdateChecker").start()
@@ -72,7 +73,7 @@ object UpdateChecker {
         val tag = json.getString("tag_name").removePrefix("v")
         // Releases are AA Bridge's own, so compare against the release this mod builds on.
         if (tag == BuildConfig.BASE_VERSION) return null
-        return UpdateInfo("Update available: v$tag", json.getString("html_url"), apkAssetUrl(json))
+        return UpdateInfo(tag, json.getString("html_url"), apkAssetUrl(json))
     }
 
     /** First `.apk` asset's direct download URL, or null if the release has none attached. */
@@ -118,16 +119,16 @@ object UpdateChecker {
         val activity = context as? android.app.Activity ?: return
         if (activity.isFinishing || activity.isDestroyed) return
         AlertDialog.Builder(activity)
-            .setTitle(info.title)
-            .setMessage(
-                if (info.apkUrl != null) "Download and install now?" else "No APK attached to this release -- opening its GitHub page instead.",
-            )
-            .setPositiveButton("Download") { _, _ ->
-                if (info.apkUrl != null) downloadAndInstall(context, info.apkUrl, info.title) else openPage(context, info.htmlUrl)
+            .setTitle(title(context, info))
+            .setMessage(if (info.apkUrl != null) R.string.update_download_now else R.string.update_no_apk)
+            .setPositiveButton(R.string.update_download) { _, _ ->
+                if (info.apkUrl != null) downloadAndInstall(context, info.apkUrl, title(context, info)) else openPage(context, info.htmlUrl)
             }
-            .setNegativeButton("Later", null)
+            .setNegativeButton(R.string.update_later, null)
             .show()
     }
+
+    private fun title(context: Context, info: UpdateInfo) = context.getString(R.string.update_available, info.version)
 
     private fun openPage(context: Context, url: String) =
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -147,7 +148,7 @@ object UpdateChecker {
         dest.delete()
         val request = DownloadManager.Request(Uri.parse(apkUrl))
             .setTitle(title)
-            .setDescription("Downloading AA Bridge update")
+            .setDescription(context.getString(R.string.update_downloading))
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationUri(Uri.fromFile(dest))
         val manager = context.getSystemService(DownloadManager::class.java)
@@ -157,7 +158,7 @@ object UpdateChecker {
                 if (intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1) != id) return
                 context.unregisterReceiver(this)
                 if (!dest.exists()) {
-                    toast(context, "Update download failed")
+                    toast(context, context.getString(R.string.update_download_failed))
                     return
                 }
                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", dest)
@@ -182,7 +183,7 @@ object UpdateChecker {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "App updates", NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(CHANNEL_ID, context.getString(R.string.update_channel), NotificationManager.IMPORTANCE_DEFAULT),
             )
         }
         // Tapping the notification re-opens the app rather than a browser --
@@ -192,9 +193,9 @@ object UpdateChecker {
         val pendingIntent = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(dev.caraalink.R.drawable.ic_stat_bridge)
-            .setContentTitle(info.title)
-            .setSubText(context.getString(dev.caraalink.R.string.made_by))
-            .setContentText("Tap to download and install")
+            .setContentTitle(title(context, info))
+            .setSubText(context.getString(R.string.about_modified_by))
+            .setContentText(context.getString(R.string.update_tap))
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .build()

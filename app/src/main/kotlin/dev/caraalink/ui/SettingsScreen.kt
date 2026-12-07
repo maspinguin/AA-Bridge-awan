@@ -34,6 +34,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.AlertDialog
+import dev.caraalink.settings.AppLanguage
 import dev.caraalink.settings.AppSettings
 import dev.caraalink.ui.theme.Dash
 import androidx.compose.ui.graphics.Color
@@ -82,6 +84,7 @@ fun SettingsScreen(onBack: () -> Unit, onHelp: () -> Unit, onAbout: () -> Unit) 
                 UpdateChecker.checkNow(context, manual = true)
             }
             SettingsRow(painterResource(R.drawable.ic_help), stringResource(R.string.help), onClick = onHelp)
+            LanguageRow()
             SettingsRow(rememberVectorPainter(Icons.Rounded.Info), stringResource(R.string.settings_about), onClick = onAbout)
             SettingsRow(painterResource(R.drawable.ic_tune), stringResource(R.string.settings_advanced)) {
                 context.startActivity(Intent(context, SettingsActivity::class.java))
@@ -123,9 +126,42 @@ private fun DashGroup(content: @Composable ColumnScope.() -> Unit) {
     )
 }
 
+/** System, English or Indonesian; picking one redraws the app in it. */
+@Composable
+private fun LanguageRow() {
+    var choosing by remember { mutableStateOf(false) }
+    val system = stringResource(R.string.app_language_system)
+    fun label(language: AppLanguage) = language.label ?: system
+    SettingsRow(painterResource(R.drawable.ic_tune), stringResource(R.string.app_language), supporting = label(AppLanguage.current())) {
+        choosing = true
+    }
+    if (choosing) {
+        AlertDialog(
+            onDismissRequest = { choosing = false },
+            title = { Text(stringResource(R.string.app_language)) },
+            text = {
+                Column {
+                    AppLanguage.entries.forEach { language ->
+                        Text(
+                            label(language),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                choosing = false
+                                AppLanguage.set(language)
+                            }.padding(vertical = 12.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { choosing = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+}
+
 @Composable
 private fun SettingsRow(icon: Painter, label: String, supporting: String? = null, onClick: () -> Unit) {
-    // Each label reads in its own script's direction (the support row is Arabic on every phone) but stays on the list's side.
+    // Each label reads in its own script's direction but stays on the list's side.
     val side = if (LocalLayoutDirection.current == LayoutDirection.Ltr) TextAlign.Left else TextAlign.Right
     val own = TextStyle(textDirection = TextDirection.Content, textAlign = side)
     ListItem(
