@@ -19,8 +19,10 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.view.KeyEvent
 import dev.caraalink.diagnostics.DiagnosticLogger
+import dev.caraalink.lyrics.CarLyrics
 import dev.caraalink.settings.AppSettings
 import java.io.File
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -41,7 +43,7 @@ object VoiceCommands {
     private const val AWAIT_COMMAND_MS = 8_000L
     /** How long Android Auto gets to open its mic after the wake word before we listen again. */
     private const val ASSISTANT_OPEN_MS = 8_000L
-    /** How long TTS gets to write the wake word out before Assistant opens without it. */
+    /** How long Android Auto's mic waits on TTS writing the words out before it goes live without them. */
     private const val PROMPT_SYNTH_MS = 2_500L
     /** Silence before the replayed wake word, so Assistant's listening chime can't clip it. */
     private const val PROMPT_LEAD_MS = 300
@@ -69,8 +71,8 @@ object VoiceCommands {
     @Volatile
     var assistantButton: (() -> Boolean)? = null
 
-    /** The wake word as 16kHz PCM, waiting for Android Auto to open its mic; see [takeAssistantPrompt]. */
-    private val assistantPrompt = AtomicReference<ByteArray?>(null)
+    /** The wake word for Android Auto's mic to replay once it opens; see [takeAssistantPrompt]. */
+    private val assistantPrompt = AtomicReference<AssistantPrompt?>(null)
     /** [wakePromptWord] written out by TTS ahead of time, as 16kHz PCM; null until ready. */
     private var wakePrompt: ByteArray? = null
     private var wakePromptWord: String? = null
@@ -91,8 +93,8 @@ object VoiceCommands {
     private var speaking = false
     /** The voice button was pressed and Android Auto hasn't opened its mic yet; stay off the mic meanwhile. */
     private var assistantPending = false
-    /** TTS is writing the wake word to [PROMPT_FILE]; the voice button waits for it. */
-    private var synthesizing = false
+    /** TTS is writing the words to [PROMPT_FILE] for this prompt; the voice button was already pressed. */
+    private var writing: AssistantPrompt? = null
     /** Set once this listen acted, so its final result can't repeat what a partial already did. */
     private var acted = false
     private var awaitingUntil = 0L
@@ -122,10 +124,8 @@ object VoiceCommands {
         logger?.log("Android Auto didn't open its mic after the voice button; listening again")
         listenSoon(250)
     }
-    private val pressWithoutPrompt = Runnable {
-        logger?.log("wake word not synthesized in time; opening Google Assistant without it")
-        pressAssistant(null)
-    }
+    /** Reads and resamples what TTS wrote, off the main thread, which also draws the car screen. */
+    private val wav = Executors.newSingleThreadExecutor { r -> Thread(r, "VoiceCommands-wav").apply { isDaemon = true } }
 
     /** Starts listening if the owner turned voice commands on; safe to call again. */
     fun start(context: Context) {
@@ -186,11 +186,10 @@ object VoiceCommands {
             handler.removeCallbacks(listenRunnable)
             handler.removeCallbacks(speakTimeout)
             handler.removeCallbacks(assistantTimeout)
-            handler.removeCallbacks(pressWithoutPrompt)
             handler.removeCallbacks(wakeSettled)
             settlingWake = null
             assistantPending = false
-            synthesizing = false
+            writing = null
             assistantPrompt.set(null)
             wakePrompt = null
             wakePromptWord = null
@@ -434,9 +433,9 @@ object VoiceCommands {
             awaitingUntil = 0
             val language = replyLanguage(ctx, result.language)
             logger?.log("heard \"$text\" -> $action ($language)")
-            press(ctx, action)
+            val done = press(ctx, action)
             if (!final) cancelListening()
-            say(reply(action, language), language)
+            say(if (done) reply(action, language) else lyricsOff(language), language)
         } else if (final && parsed.any { it.second.woke }) {
             wakeAlone(ctx, texts.first(), wakeOnly = parsed.first().second.wakeOnly)
         } else if (!final) {
@@ -475,7 +474,7 @@ object VoiceCommands {
         handler.postDelayed(assistantTimeout, ASSISTANT_OPEN_MS)
         val ready = wakePrompt
         if (wakeOnly && ready != null && wakePromptWord == AppSettings.voiceWakeWord(ctx)) {
-            pressAssistant(ready)
+            pressAssistant(AssistantPrompt.of(ready))
             return true
         }
         val engine = tts
@@ -483,8 +482,11 @@ object VoiceCommands {
             engine.language = (AppSettings.voiceLanguage(ctx) ?: lastLanguage).locale
             val file = File(ctx.cacheDir, PROMPT_FILE)
             if (engine.synthesizeToFile(said, Bundle(), file, PROMPT_UTTERANCE) == TextToSpeech.SUCCESS) {
-                synthesizing = true
-                handler.postDelayed(pressWithoutPrompt, PROMPT_SYNTH_MS)
+                // Press now rather than after TTS: Android Auto opening Assistant and TTS
+                // writing the words overlap, and the mic waits for the words if it's first.
+                val prompt = AssistantPrompt(SystemClock.elapsedRealtime() + PROMPT_SYNTH_MS)
+                writing = prompt
+                pressAssistant(prompt)
                 return true
             }
         }
@@ -505,33 +507,43 @@ object VoiceCommands {
     private fun utteranceEnded(utteranceId: String?, ok: Boolean) {
         if (utteranceId == WAKE_PROMPT_UTTERANCE) {
             val file = File(context?.cacheDir ?: return, WAKE_PROMPT_FILE)
-            wakePrompt = if (ok) runCatching { WavPcm.to16kMono(file.readBytes(), PROMPT_LEAD_MS) }.getOrNull() else null
-            file.delete()
-            logger?.log(if (wakePrompt != null) "wake word ready for Google Assistant" else "wake word synthesis failed; written out on each use")
+            readPrompt(file, ok) { pcm ->
+                handler.post {
+                    if (context == null) return@post
+                    wakePrompt = pcm
+                    logger?.log(if (pcm != null) "wake word ready for Google Assistant" else "wake word synthesis failed; written out on each use")
+                }
+            }
             return
         }
         if (utteranceId != PROMPT_UTTERANCE) {
             doneSpeaking()
             return
         }
-        if (!synthesizing) return
-        val ctx = context ?: return
-        val file = File(ctx.cacheDir, PROMPT_FILE)
-        val prompt = if (ok) runCatching { WavPcm.to16kMono(file.readBytes(), PROMPT_LEAD_MS) }.getOrNull() else null
+        val prompt = writing ?: return
+        writing = null
+        val file = File(context?.cacheDir ?: return, PROMPT_FILE)
+        readPrompt(file, ok) { pcm ->
+            if (pcm == null) logger?.log("wake word synthesis unusable; Google Assistant hears the live mic only")
+            prompt.finish(pcm)
+        }
+    }
+
+    /** Hands [done], on the [wav] thread, what TTS wrote to [file] as AA mic PCM, or null. */
+    private fun readPrompt(file: File, ok: Boolean, done: (ByteArray?) -> Unit) = wav.execute {
+        val pcm = if (ok) runCatching { WavPcm.to16kMono(file.readBytes(), PROMPT_LEAD_MS) }.getOrNull() else null
         file.delete()
-        if (prompt == null) logger?.log("wake word synthesis unusable; opening Google Assistant without it")
-        pressAssistant(prompt)
+        done(pcm)
     }
 
     /** Presses Android Auto's voice button; it opens Google Assistant, takes the mic, and hears [prompt] first. */
-    private fun pressAssistant(prompt: ByteArray?) {
-        synthesizing = false
-        handler.removeCallbacks(pressWithoutPrompt)
+    private fun pressAssistant(prompt: AssistantPrompt?) {
         if (!assistantPending) return
         assistantPrompt.set(prompt)
         if (assistantButton?.invoke() != true) {
             logger?.log("voice button not sent; listening again")
             assistantPrompt.set(null)
+            writing = null
             assistantPending = false
             handler.removeCallbacks(assistantTimeout)
             listenSoon(250)
@@ -541,7 +553,7 @@ object VoiceCommands {
     }
 
     /** For Android Auto's mic, once it opens: the wake word to replay into Assistant, at most once. */
-    fun takeAssistantPrompt(): ByteArray? = assistantPrompt.getAndSet(null)
+    fun takeAssistantPrompt(): AssistantPrompt? = assistantPrompt.getAndSet(null)
 
     /** A fixed language setting wins; Auto replies in the language the command was said in. */
     private fun replyLanguage(ctx: Context, spoken: VoiceLanguage?): VoiceLanguage {
@@ -556,26 +568,41 @@ object VoiceCommands {
             MediaAction.PREVIOUS -> "Lagu sebelumnya"
             MediaAction.PAUSE -> "Dijeda"
             MediaAction.PLAY -> "Diputar"
+            MediaAction.SHOW_LYRICS -> "Lirik ditampilkan"
+            MediaAction.HIDE_LYRICS -> "Lirik disembunyikan"
         }
         VoiceLanguage.EN -> when (action) {
             MediaAction.NEXT -> "Next song"
             MediaAction.PREVIOUS -> "Previous song"
             MediaAction.PAUSE -> "Paused"
             MediaAction.PLAY -> "Playing"
+            MediaAction.SHOW_LYRICS -> "Showing lyrics"
+            MediaAction.HIDE_LYRICS -> "Lyrics hidden"
         }
     }
 
-    /** Media keys go to the app that last played, the same one Android Auto shows. */
-    private fun press(ctx: Context, action: MediaAction) {
+    private fun lyricsOff(language: VoiceLanguage) = when (language) {
+        VoiceLanguage.ID -> "Lirik belum dinyalakan di pengaturan"
+        VoiceLanguage.EN -> "Lyrics are off in settings"
+    }
+
+    /**
+     * Media keys go to the app that last played, the same one Android Auto shows.
+     * False only for a lyrics command while lyrics are off in Settings.
+     */
+    private fun press(ctx: Context, action: MediaAction): Boolean {
         val code = when (action) {
             MediaAction.NEXT -> KeyEvent.KEYCODE_MEDIA_NEXT
             MediaAction.PREVIOUS -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
             MediaAction.PAUSE -> KeyEvent.KEYCODE_MEDIA_PAUSE
             MediaAction.PLAY -> KeyEvent.KEYCODE_MEDIA_PLAY
+            MediaAction.SHOW_LYRICS -> return CarLyrics.setHidden(ctx, false)
+            MediaAction.HIDE_LYRICS -> return CarLyrics.setHidden(ctx, true)
         }
-        val audio = ctx.getSystemService(AudioManager::class.java) ?: return
+        val audio = ctx.getSystemService(AudioManager::class.java) ?: return true
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+        return true
     }
 
     private val speechAttributes = AudioAttributes.Builder()

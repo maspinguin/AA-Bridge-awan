@@ -69,6 +69,23 @@ class SettingsActivity : AppCompatActivity() {
                 ).show()
                 true
             }
+            findPreference<Preference>("car_lyrics")?.setOnPreferenceChangeListener { _, on ->
+                val context = requireContext()
+                if (on == true && !dev.caraalink.lyrics.NowPlayingListener.granted(context)) {
+                    Toast.makeText(context, dev.caraalink.R.string.lyrics_access_needed, Toast.LENGTH_LONG).show()
+                    // Android 11+ opens straight on this app's switch; older ones show the full list.
+                    val direct = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                        Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                            android.provider.Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                            dev.caraalink.lyrics.NowPlayingListener.component(context).flattenToString(),
+                        )
+                    } else null
+                    runCatching { startActivity(direct!!) }.recoverCatching {
+                        startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    }
+                }
+                true
+            }
             findPreference<Preference>("car_profiles")?.setOnPreferenceClickListener {
                 showCarProfilesDialog()
                 true

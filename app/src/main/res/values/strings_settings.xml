@@ -89,4 +89,8 @@
     <string name="update_download_failed">Update download failed</string>
     <string name="update_channel">App updates</string>
     <string name="update_tap">Tap to download and install</string>
+    <string name="pref_car_lyrics_title">Song lyrics on the car screen</string>
+    <string name="pref_car_lyrics_summary">Shows the current line of the song playing (Spotify or another player) on a strip at the bottom of the car screen. Buttons under it still work. Needs Notification access and internet; lyrics come from lrclib.net. Takes effect on the next connection.</string>
+    <string name="lyrics_listener_label">Halo Awan song lyrics</string>
+    <string name="lyrics_access_needed">Turn on Halo Awan here so it can see which song is playing</string>
 </resources>

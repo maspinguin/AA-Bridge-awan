@@ -222,6 +222,10 @@ object AppSettings {
     fun voiceLogHeard(context: Context): Boolean =
         prefs(context).getBoolean("voice_log_heard", false)
 
+    /** The playing song's lyrics on a strip over Android Auto, see CarLyrics. Off by default: it covers part of the screen. */
+    fun carLyrics(context: Context): Boolean =
+        prefs(context).getBoolean("car_lyrics", false)
+
     fun updateAutoCheck(context: Context): Boolean =
         prefs(context).getBoolean("update_auto_check", true)
 }

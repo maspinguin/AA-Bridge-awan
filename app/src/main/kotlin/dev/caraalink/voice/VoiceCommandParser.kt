@@ -7,7 +7,8 @@ enum class VoiceLanguage(val tag: String, val locale: Locale) {
     EN("en-US", Locale.US),
 }
 
-enum class MediaAction { NEXT, PREVIOUS, PAUSE, PLAY }
+/** Media keys, plus showing or hiding the song lyrics on the car screen for this drive. */
+enum class MediaAction { NEXT, PREVIOUS, PAUSE, PLAY, SHOW_LYRICS, HIDE_LYRICS }
 
 /**
  * What one recognizer transcript held: the wake word, a media action, and the language that action was said in.
@@ -29,8 +30,13 @@ object VoiceCommandParser {
     private fun phrases(action: MediaAction, language: VoiceLanguage, vararg texts: String) =
         texts.map { Phrase(tokens(it), action, language) }
 
-    // Checked in this order: "putar lagu sebelumnya" is PREVIOUS, not PLAY.
-    private val PHRASES = phrases(MediaAction.PREVIOUS, VoiceLanguage.ID, "lagu sebelumnya", "sebelumnya", "mundur", "kembali") +
+    // Checked in this order: "putar lagu sebelumnya" is PREVIOUS, not PLAY, and
+    // "matikan lirik" / "stop lyrics" hide the lyrics instead of pausing the music.
+    private val PHRASES = phrases(MediaAction.HIDE_LYRICS, VoiceLanguage.ID, "sembunyikan lirik", "matikan lirik", "tutup lirik", "hilangkan lirik", "lirik mati", "lirik off") +
+        phrases(MediaAction.HIDE_LYRICS, VoiceLanguage.EN, "hide lyrics", "hide lyric", "lyrics off", "turn off lyrics", "stop lyrics", "no lyrics") +
+        phrases(MediaAction.SHOW_LYRICS, VoiceLanguage.ID, "tampilkan lirik", "munculkan lirik", "nyalakan lirik", "buka lirik", "lirik nyala", "lirik on") +
+        phrases(MediaAction.SHOW_LYRICS, VoiceLanguage.EN, "show lyrics", "show lyric", "lyrics on", "turn on lyrics") +
+        phrases(MediaAction.PREVIOUS, VoiceLanguage.ID, "lagu sebelumnya", "sebelumnya", "mundur", "kembali") +
         phrases(MediaAction.PREVIOUS, VoiceLanguage.EN, "previous", "previus", "prev", "last song", "go back", "back") +
         phrases(MediaAction.NEXT, VoiceLanguage.ID, "lagu berikutnya", "lagu selanjutnya", "berikutnya", "selanjutnya", "ganti lagu", "lanjut", "lewati") +
         // The Indonesian recognizer often writes "next" as "nex" or "neks".

@@ -6,8 +6,11 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.Process
+import android.os.SystemClock
 import dev.caraalink.diagnostics.DiagnosticLogger
 import dev.caraalink.settings.AppSettings
+import dev.caraalink.voice.AssistantPrompt
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
@@ -27,10 +30,11 @@ import kotlin.math.abs
  *
  * [prelude], 16kHz/16-bit/mono PCM, goes out first in place of the mic, at the
  * mic's own pace: the wake word that opened Google Assistant, so it answers that.
+ * TTS may still be writing it when the mic opens; see [AssistantPrompt].
  */
 class AaMicCapture(
     private val context: Context,
-    private val prelude: ByteArray? = null,
+    private val prelude: AssistantPrompt? = null,
     private val onChunk: (ByteArray) -> Unit,
 ) {
 
@@ -42,22 +46,34 @@ class AaMicCapture(
 
     private val logger = DiagnosticLogger(context, "aa-mic")
     private val running = AtomicBoolean(false)
-    private var thread: Thread? = null
-    private var record: AudioRecord? = null
 
-    @SuppressLint("MissingPermission") // caller is responsible for RECORD_AUDIO having been granted
     fun start() {
         if (!running.compareAndSet(false, true)) return
-        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        // Opening the recorder takes tens of ms; doing that on the caller, the AA
+        // receive loop, held up video and every other channel each time Assistant opened.
+        Thread({
+            // Above video decode (URGENT_DISPLAY): a late chunk is a gap in what Assistant hears.
+            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+            capture()
+        }, "AaMicCapture").apply { isDaemon = true; start() }
+    }
+
+    /** Returns within one chunk (20ms); the capture thread then frees the mic itself. */
+    fun stop() {
+        running.set(false)
+    }
+
+    @SuppressLint("MissingPermission") // caller is responsible for RECORD_AUDIO having been granted
+    private fun open(): AudioRecord? {
         if (AppSettings.aaAudioRoute(context) == AppSettings.AaAudioRoute.DEVICE_ONLY) {
+            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             runCatching { audioManager?.stopBluetoothSco() }
             runCatching { audioManager?.isBluetoothScoOn = false }
         }
         val minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         if (minBuf <= 0) {
             logger.log("getMinBufferSize failed: $minBuf")
-            running.set(false)
-            return
+            return null
         }
         val rec = AudioRecord(
             MediaRecorder.AudioSource.VOICE_RECOGNITION,
@@ -69,17 +85,25 @@ class AaMicCapture(
         if (rec.state != AudioRecord.STATE_INITIALIZED) {
             logger.log("AudioRecord init failed")
             rec.release()
+            return null
+        }
+        return rec
+    }
+
+    private fun capture() {
+        val rec = open()
+        if (rec == null) {
             running.set(false)
             return
         }
-        record = rec
-        rec.startRecording()
-        thread = Thread({
+        try {
+            rec.startRecording()
             val buf = ByteArray(CHUNK_BYTES)
             var chunks = 0
             var peak = 0
-            var preludeAt = 0
-            if (prelude != null) logger.log("prelude ${prelude.size / 32} ms")
+            var words: ByteArray? = null
+            var wordsAt = 0
+            var awaiting = prelude
             while (running.get()) {
                 val n = rec.read(buf, 0, buf.size)
                 if (n <= 0) continue
@@ -88,30 +112,38 @@ class AaMicCapture(
                 }
                 // Once a second: a peak of 0 is Android handing us silence.
                 if (++chunks % 50 == 0) {
-                    // stop() may release the recorder meanwhile.
                     runCatching {
                         logger.log("peak=$peak silenced=${rec.activeRecordingConfiguration?.isClientSilenced} device=${rec.routedDevice?.type}")
                     }
                     peak = 0
                 }
-                if (prelude != null && preludeAt < prelude.size) {
+                if (awaiting != null) {
+                    if (awaiting.ready) {
+                        words = awaiting.pcm
+                        awaiting = null
+                        logger.log(if (words != null) "prelude ${words.size / 32} ms" else "no prelude; live mic")
+                    } else if (SystemClock.elapsedRealtime() < awaiting.waitUntil) {
+                        // TTS is still writing the words: hold Assistant with silence rather than the cabin.
+                        onChunk(ByteArray(n))
+                        continue
+                    } else {
+                        awaiting = null
+                        logger.log("prelude not written in time; live mic")
+                    }
+                }
+                val w = words
+                if (w != null && wordsAt < w.size) {
                     val chunk = ByteArray(n)
-                    prelude.copyInto(chunk, 0, preludeAt, minOf(preludeAt + n, prelude.size))
-                    preludeAt += n
+                    w.copyInto(chunk, 0, wordsAt, minOf(wordsAt + n, w.size))
+                    wordsAt += n
                     onChunk(chunk)
                     continue
                 }
                 onChunk(if (n == buf.size) buf.copyOf() else buf.copyOf(n))
             }
-        }, "AaMicCapture").apply { isDaemon = true; start() }
-    }
-
-    fun stop() {
-        if (!running.compareAndSet(true, false)) return
-        thread?.interrupt()
-        thread = null
-        runCatching { record?.stop() }
-        runCatching { record?.release() }
-        record = null
+        } finally {
+            runCatching { rec.stop() }
+            runCatching { rec.release() }
+        }
     }
 }

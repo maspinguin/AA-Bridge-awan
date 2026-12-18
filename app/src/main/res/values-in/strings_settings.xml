@@ -89,4 +89,8 @@
     <string name="update_download_failed">Download pembaruan gagal</string>
     <string name="update_channel">Pembaruan aplikasi</string>
     <string name="update_tap">Ketuk untuk download dan pasang</string>
+    <string name="pref_car_lyrics_title">Lirik lagu di layar mobil</string>
+    <string name="pref_car_lyrics_summary">Menampilkan baris lirik lagu yang sedang diputar (Spotify atau pemutar lain) di strip bagian bawah layar mobil. Tombol di belakangnya tetap bisa ditekan. Butuh akses notifikasi dan internet; lirik dari lrclib.net. Berlaku mulai koneksi berikutnya.</string>
+    <string name="lyrics_listener_label">Lirik lagu Halo Awan</string>
+    <string name="lyrics_access_needed">Aktifkan Halo Awan di sini supaya bisa tahu lagu yang sedang diputar</string>
 </resources>

@@ -90,6 +90,11 @@
             android:title="@string/pref_aa_auto_crop_title"
             android:summary="@string/pref_aa_auto_crop_summary"
             android:defaultValue="true" />
+        <SwitchPreferenceCompat
+            android:key="car_lyrics"
+            android:title="@string/pref_car_lyrics_title"
+            android:summary="@string/pref_car_lyrics_summary"
+            android:defaultValue="false" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/pref_cat_voice_commands">

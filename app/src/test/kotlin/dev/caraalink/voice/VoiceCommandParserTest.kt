@@ -59,4 +59,14 @@ class VoiceCommandParserTest {
     fun `wake word is the owner's own`() {
         assertEquals(MediaAction.NEXT, VoiceCommandParser.parse("hey mobil next", "hey mobil").action)
     }
+
+    @Test
+    fun `lyrics commands, and they win over pause and play`() {
+        assertEquals(Heard(true, MediaAction.HIDE_LYRICS, VoiceLanguage.ID), parse("halo awan sembunyikan lirik"))
+        assertEquals(Heard(true, MediaAction.HIDE_LYRICS, VoiceLanguage.ID), parse("halo awan matikan lirik"))
+        assertEquals(Heard(true, MediaAction.SHOW_LYRICS, VoiceLanguage.ID), parse("halo awan tampilkan lirik"))
+        assertEquals(Heard(true, MediaAction.HIDE_LYRICS, VoiceLanguage.EN), parse("hello awan stop lyrics"))
+        assertEquals(Heard(true, MediaAction.SHOW_LYRICS, VoiceLanguage.EN), parse("halo awan show lyrics"))
+        assertEquals(MediaAction.PAUSE, parse("halo awan stop").action)
+    }
 }
