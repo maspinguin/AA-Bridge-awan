@@ -6,7 +6,6 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.SurfaceTexture
 import android.os.Bundle
-import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Display
 import android.view.Gravity
@@ -48,7 +47,7 @@ class AaCarPresentation(
 ) : Presentation(context, display) {
 
     private var surface: Surface? = null
-    private var lyricStrip: TextView? = null
+    private var lyricStrip: dev.caraalink.lyrics.LyricStrip? = null
     private val touchLogger = dev.caraalink.diagnostics.DiagnosticLogger(context, "aa-touch")
 
     @SuppressLint("ClickableViewAccessibility")
@@ -168,23 +167,11 @@ class AaCarPresentation(
         }
         root.addView(area, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.addView(starting, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        // Song lyrics over the bottom of the screen (CarLyrics). Not clickable, so
-        // a touch on it falls through to the TextureView and on to Android Auto.
-        // A fixed height means a new line only redraws the strip, no layout pass.
-        lyricStrip = TextView(context).apply {
-            textSize = 20f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(0x99000000.toInt())
-            gravity = Gravity.CENTER
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(dp(16), 0, dp(16), 0)
-            isClickable = false
-            isLongClickable = false
-            isFocusable = false
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            visibility = View.INVISIBLE
-        }.also { root.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44), Gravity.BOTTOM)) }
+        // Song lyrics over Android Auto (CarLyrics). Takes no touch, so taps on it
+        // fall through to the TextureView and on to Android Auto.
+        lyricStrip = dev.caraalink.lyrics.LyricStrip(context).also {
+            root.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
         dev.caraalink.diagnostics.PerfStats.attachHud(context, root)
         setContentView(root)
     }

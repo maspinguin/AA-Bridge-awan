@@ -570,6 +570,8 @@ object VoiceCommands {
             MediaAction.PLAY -> "Diputar"
             MediaAction.SHOW_LYRICS -> "Lirik ditampilkan"
             MediaAction.HIDE_LYRICS -> "Lirik disembunyikan"
+            MediaAction.ALWAYS_SHOW_LYRICS -> "Lirik selalu ditampilkan"
+            MediaAction.ALWAYS_HIDE_LYRICS -> "Lirik selalu disembunyikan"
         }
         VoiceLanguage.EN -> when (action) {
             MediaAction.NEXT -> "Next song"
@@ -578,6 +580,8 @@ object VoiceCommands {
             MediaAction.PLAY -> "Playing"
             MediaAction.SHOW_LYRICS -> "Showing lyrics"
             MediaAction.HIDE_LYRICS -> "Lyrics hidden"
+            MediaAction.ALWAYS_SHOW_LYRICS -> "Lyrics always on"
+            MediaAction.ALWAYS_HIDE_LYRICS -> "Lyrics always hidden"
         }
     }
 
@@ -598,6 +602,8 @@ object VoiceCommands {
             MediaAction.PLAY -> KeyEvent.KEYCODE_MEDIA_PLAY
             MediaAction.SHOW_LYRICS -> return CarLyrics.setHidden(ctx, false)
             MediaAction.HIDE_LYRICS -> return CarLyrics.setHidden(ctx, true)
+            MediaAction.ALWAYS_SHOW_LYRICS -> return CarLyrics.setStartShown(ctx, true)
+            MediaAction.ALWAYS_HIDE_LYRICS -> return CarLyrics.setStartShown(ctx, false)
         }
         val audio = ctx.getSystemService(AudioManager::class.java) ?: return true
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))

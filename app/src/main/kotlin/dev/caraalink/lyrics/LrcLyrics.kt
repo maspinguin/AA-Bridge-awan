@@ -24,6 +24,8 @@ class LrcLyrics private constructor(private val times: LongArray, private val li
 
     fun line(index: Int): String = lines[index]
 
+    fun lineOrNull(index: Int): String? = lines.getOrNull(index)
+
     /** When the line after [index] starts, or null after the last one. */
     fun nextStartMs(index: Int): Long? = if (index + 1 < times.size) times[index + 1] else null
 

@@ -90,7 +90,20 @@
     <string name="update_channel">App updates</string>
     <string name="update_tap">Tap to download and install</string>
     <string name="pref_car_lyrics_title">Song lyrics on the car screen</string>
-    <string name="pref_car_lyrics_summary">Shows the current line of the song playing (Spotify or another player) on a strip at the bottom of the car screen. Buttons under it still work. Needs Notification access and internet; lyrics come from lrclib.net. Takes effect on the next connection.</string>
+    <string name="pref_car_lyrics_summary">Shows the current line of the song playing (Spotify or another player) on a strip at the bottom of the car screen. Buttons under it still work. Needs Notification access and internet; lyrics come from lrclib.net. Turning it on takes effect on the next connection; the look below changes at once.</string>
     <string name="lyrics_listener_label">Halo Awan song lyrics</string>
     <string name="lyrics_access_needed">Turn on Halo Awan here so it can see which song is playing</string>
+    <string name="pref_car_lyrics_start_shown_title">Show lyrics when a drive starts</string>
+    <string name="pref_car_lyrics_start_shown_summary">Off: lyrics start hidden each drive; say the wake word plus \"show lyrics\" to bring them up. Either way, the wake word plus \"hide lyrics\" or \"show lyrics\" switches them during the drive, and \"always show lyrics\" or \"always hide lyrics\" changes this setting.</string>
+    <string name="pref_cat_lyrics">Song lyrics</string>
+    <string name="pref_car_lyrics_access_title">Notification access</string>
+    <string name="pref_car_lyrics_access_ok">Allowed. Lyrics can follow the song playing.</string>
+    <string name="pref_car_lyrics_access_missing">Not allowed yet: lyrics won\'t show. Tap to allow.</string>
+    <string name="pref_car_lyrics_position_title">Position</string>
+    <string name="pref_car_lyrics_size_title">Text size</string>
+    <string name="pref_car_lyrics_style_title">Style</string>
+    <string name="pref_car_lyrics_next_line_title">Show the next line</string>
+    <string name="pref_car_lyrics_next_line_summary">A smaller, dimmer line under the current one, to follow along. Makes the strip taller.</string>
+    <string name="pref_car_lyrics_night_dim_title">Dimmer at night</string>
+    <string name="pref_car_lyrics_night_dim_summary">Lowers the lyrics brightness after sunset, so they don\'t glare.</string>
 </resources>

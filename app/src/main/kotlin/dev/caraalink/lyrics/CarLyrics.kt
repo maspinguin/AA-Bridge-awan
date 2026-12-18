@@ -1,6 +1,7 @@
 package dev.caraalink.lyrics
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -8,8 +9,8 @@ import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.view.View
-import android.widget.TextView
+import androidx.preference.PreferenceManager
+import dev.caraalink.aa.NightMode
 import dev.caraalink.diagnostics.DiagnosticLogger
 import dev.caraalink.settings.AppSettings
 
@@ -20,9 +21,9 @@ import dev.caraalink.settings.AppSettings
  *
  * Kept cheap on purpose: nothing polls. Each line schedules exactly one wake-up
  * for the moment the next line starts; a pause or seek reschedules from the
- * player's own position. The strip has a fixed size, so a new line only
- * redraws it and never lays out the car screen again. Everything runs on the
- * main thread, and only while an Android Auto screen is attached.
+ * player's own position, so a new line costs one small layout of the strip
+ * every few seconds. Everything runs on the main thread, and only while an
+ * Android Auto screen is attached; how it looks is [LyricStrip].
  */
 object CarLyrics {
 
@@ -33,7 +34,7 @@ object CarLyrics {
     private val handler = Handler(Looper.getMainLooper())
     private var context: Context? = null
     private var logger: DiagnosticLogger? = null
-    private var view: TextView? = null
+    private var view: LyricStrip? = null
     private var sessions: MediaSessionManager? = null
     private var controller: MediaController? = null
     private var lyrics: LrcLyrics? = null
@@ -42,10 +43,18 @@ object CarLyrics {
     private var track: LyricsSource.Track? = null
     /** The line on screen: -1 none yet, -2 nothing drawn since attach. */
     private var shown = -2
-    /** Hidden by voice ("halo awan, sembunyikan lirik") until said otherwise or the next drive. */
+    /** Hidden by voice ("<wake word>, sembunyikan lirik") until said otherwise or the next drive. */
     private var hidden = false
 
     private val tick = Runnable { update() }
+
+    /** Settings changed while the car screen is up: restyle the strip now, no reconnect. */
+    private val looks = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || !key.startsWith("car_lyrics_") || key == "car_lyrics_start_shown") return@OnSharedPreferenceChangeListener
+        view?.applySettings()
+        shown = -2
+        update()
+    }
 
     private val sessionsChanged = MediaSessionManager.OnActiveSessionsChangedListener { list -> follow(list.orEmpty()) }
 
@@ -59,7 +68,7 @@ object CarLyrics {
     }
 
     /** Starts showing lyrics in [strip] if the owner turned them on. Call on the main thread. */
-    fun attach(strip: TextView) {
+    fun attach(strip: LyricStrip) {
         detach()
         val ctx = strip.context.applicationContext
         if (!AppSettings.carLyrics(ctx)) return
@@ -71,6 +80,9 @@ object CarLyrics {
             context = ctx
             view = strip
             sessions = msm
+            PreferenceManager.getDefaultSharedPreferences(ctx).registerOnSharedPreferenceChangeListener(looks)
+            strip.applySettings()
+            strip.setNight(NightMode.current(ctx) == true)
             follow(msm.getActiveSessions(component))
         } catch (e: SecurityException) {
             log.log("no notification access; lyrics off")
@@ -94,14 +106,28 @@ object CarLyrics {
         return true
     }
 
-    /** A new connection: lyrics hidden by voice last drive show again. */
-    fun newDrive() = handler.post { hidden = false }
+    /**
+     * The voice version of Settings' "show lyrics when a drive starts": saves it,
+     * and shows or hides the strip now too. False when lyrics are off in Settings.
+     */
+    fun setStartShown(context: Context, shown: Boolean): Boolean {
+        if (!AppSettings.carLyrics(context)) return false
+        AppSettings.setCarLyricsStartShown(context, shown)
+        return setHidden(context, !shown)
+    }
+
+    /** A new connection: back to the owner's choice of shown or hidden at the start, whatever was said last drive. */
+    fun newDrive(context: Context) {
+        val startHidden = !AppSettings.carLyricsStartShown(context)
+        handler.post { hidden = startHidden }
+    }
 
     fun detach() {
         handler.removeCallbacks(tick)
         runCatching { sessions?.removeOnActiveSessionsChangedListener(sessionsChanged) }
+        context?.let { PreferenceManager.getDefaultSharedPreferences(it).unregisterOnSharedPreferenceChangeListener(looks) }
         controller?.unregisterCallback(callback)
-        view?.visibility = View.INVISIBLE
+        view?.hide()
         sessions = null
         controller = null
         view = null
@@ -136,6 +162,8 @@ object CarLyrics {
         if (next == track) return update()
         track = next
         lyrics = null
+        // Day turns to night over a drive; a new song is a cheap enough moment to check.
+        context?.let { ctx -> view?.setNight(NightMode.current(ctx) == true) }
         update()
         if (next == null) return
         LyricsSource.fetch(next, stillWanted = { track == next }) { found ->
@@ -152,7 +180,7 @@ object CarLyrics {
     private fun update() {
         handler.removeCallbacks(tick)
         if (hidden) {
-            view?.visibility = View.INVISIBLE
+            view?.hide()
             return
         }
         val l = lyrics
@@ -177,12 +205,6 @@ object CarLyrics {
         shown = index
         val strip = view ?: return
         val text = if (l != null && index >= 0) l.line(index) else ""
-        // INVISIBLE, not GONE: showing it again then needs no layout pass either.
-        if (text.isEmpty()) {
-            strip.visibility = View.INVISIBLE
-        } else {
-            strip.text = text
-            strip.visibility = View.VISIBLE
-        }
+        if (text.isEmpty()) strip.hide() else strip.show(text, l?.lineOrNull(index + 1)?.takeIf { it.isNotEmpty() })
     }
 }

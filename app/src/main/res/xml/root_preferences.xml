@@ -90,11 +90,60 @@
             android:title="@string/pref_aa_auto_crop_title"
             android:summary="@string/pref_aa_auto_crop_summary"
             android:defaultValue="true" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/pref_cat_lyrics">
         <SwitchPreferenceCompat
             android:key="car_lyrics"
             android:title="@string/pref_car_lyrics_title"
             android:summary="@string/pref_car_lyrics_summary"
             android:defaultValue="false" />
+        <SwitchPreferenceCompat
+            android:key="car_lyrics_start_shown"
+            android:title="@string/pref_car_lyrics_start_shown_title"
+            android:summary="@string/pref_car_lyrics_start_shown_summary"
+            android:defaultValue="true"
+            android:dependency="car_lyrics" />
+        <Preference
+            android:key="car_lyrics_access"
+            android:title="@string/pref_car_lyrics_access_title"
+            android:dependency="car_lyrics" />
+        <ListPreference
+            android:key="car_lyrics_position"
+            android:title="@string/pref_car_lyrics_position_title"
+            android:summary="%s"
+            android:entries="@array/car_lyrics_position_entries"
+            android:entryValues="@array/car_lyrics_position_values"
+            android:defaultValue="bottom"
+            android:dependency="car_lyrics" />
+        <ListPreference
+            android:key="car_lyrics_size"
+            android:title="@string/pref_car_lyrics_size_title"
+            android:summary="%s"
+            android:entries="@array/car_lyrics_size_entries"
+            android:entryValues="@array/car_lyrics_size_values"
+            android:defaultValue="medium"
+            android:dependency="car_lyrics" />
+        <ListPreference
+            android:key="car_lyrics_style"
+            android:title="@string/pref_car_lyrics_style_title"
+            android:summary="%s"
+            android:entries="@array/car_lyrics_style_entries"
+            android:entryValues="@array/car_lyrics_style_values"
+            android:defaultValue="pill"
+            android:dependency="car_lyrics" />
+        <SwitchPreferenceCompat
+            android:key="car_lyrics_next_line"
+            android:title="@string/pref_car_lyrics_next_line_title"
+            android:summary="@string/pref_car_lyrics_next_line_summary"
+            android:defaultValue="false"
+            android:dependency="car_lyrics" />
+        <SwitchPreferenceCompat
+            android:key="car_lyrics_night_dim"
+            android:title="@string/pref_car_lyrics_night_dim_title"
+            android:summary="@string/pref_car_lyrics_night_dim_summary"
+            android:defaultValue="true"
+            android:dependency="car_lyrics" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/pref_cat_voice_commands">

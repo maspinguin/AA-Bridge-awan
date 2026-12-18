@@ -7,8 +7,11 @@ enum class VoiceLanguage(val tag: String, val locale: Locale) {
     EN("en-US", Locale.US),
 }
 
-/** Media keys, plus showing or hiding the song lyrics on the car screen for this drive. */
-enum class MediaAction { NEXT, PREVIOUS, PAUSE, PLAY, SHOW_LYRICS, HIDE_LYRICS }
+/**
+ * Media keys, plus the song lyrics on the car screen: shown or hidden for this drive,
+ * or ALWAYS_*, which also saves whether lyrics show when a drive starts.
+ */
+enum class MediaAction { NEXT, PREVIOUS, PAUSE, PLAY, SHOW_LYRICS, HIDE_LYRICS, ALWAYS_SHOW_LYRICS, ALWAYS_HIDE_LYRICS }
 
 /**
  * What one recognizer transcript held: the wake word, a media action, and the language that action was said in.
@@ -30,9 +33,14 @@ object VoiceCommandParser {
     private fun phrases(action: MediaAction, language: VoiceLanguage, vararg texts: String) =
         texts.map { Phrase(tokens(it), action, language) }
 
-    // Checked in this order: "putar lagu sebelumnya" is PREVIOUS, not PLAY, and
+    // Checked in this order: "putar lagu sebelumnya" is PREVIOUS, not PLAY,
+    // "selalu tampilkan lirik" is the setting, not just SHOW_LYRICS, and
     // "matikan lirik" / "stop lyrics" hide the lyrics instead of pausing the music.
-    private val PHRASES = phrases(MediaAction.HIDE_LYRICS, VoiceLanguage.ID, "sembunyikan lirik", "matikan lirik", "tutup lirik", "hilangkan lirik", "lirik mati", "lirik off") +
+    private val PHRASES = phrases(MediaAction.ALWAYS_SHOW_LYRICS, VoiceLanguage.ID, "selalu tampilkan lirik", "lirik selalu tampil", "lirik selalu muncul", "lirik selalu nyala") +
+        phrases(MediaAction.ALWAYS_SHOW_LYRICS, VoiceLanguage.EN, "always show lyrics", "lyrics always on", "always show lyric") +
+        phrases(MediaAction.ALWAYS_HIDE_LYRICS, VoiceLanguage.ID, "selalu sembunyikan lirik", "lirik selalu sembunyi", "lirik selalu disembunyikan", "lirik selalu mati") +
+        phrases(MediaAction.ALWAYS_HIDE_LYRICS, VoiceLanguage.EN, "always hide lyrics", "lyrics always off", "always hide lyric") +
+        phrases(MediaAction.HIDE_LYRICS, VoiceLanguage.ID, "sembunyikan lirik", "matikan lirik", "tutup lirik", "hilangkan lirik", "lirik mati", "lirik off") +
         phrases(MediaAction.HIDE_LYRICS, VoiceLanguage.EN, "hide lyrics", "hide lyric", "lyrics off", "turn off lyrics", "stop lyrics", "no lyrics") +
         phrases(MediaAction.SHOW_LYRICS, VoiceLanguage.ID, "tampilkan lirik", "munculkan lirik", "nyalakan lirik", "buka lirik", "lirik nyala", "lirik on") +
         phrases(MediaAction.SHOW_LYRICS, VoiceLanguage.EN, "show lyrics", "show lyric", "lyrics on", "turn on lyrics") +

@@ -90,7 +90,20 @@
     <string name="update_channel">Pembaruan aplikasi</string>
     <string name="update_tap">Ketuk untuk download dan pasang</string>
     <string name="pref_car_lyrics_title">Lirik lagu di layar mobil</string>
-    <string name="pref_car_lyrics_summary">Menampilkan baris lirik lagu yang sedang diputar (Spotify atau pemutar lain) di strip bagian bawah layar mobil. Tombol di belakangnya tetap bisa ditekan. Butuh akses notifikasi dan internet; lirik dari lrclib.net. Berlaku mulai koneksi berikutnya.</string>
+    <string name="pref_car_lyrics_summary">Menampilkan baris lirik lagu yang sedang diputar (Spotify atau pemutar lain) di strip bagian bawah layar mobil. Tombol di belakangnya tetap bisa ditekan. Butuh akses notifikasi dan internet; lirik dari lrclib.net. Menyalakannya berlaku mulai koneksi berikutnya; tampilan di bawah langsung berubah.</string>
     <string name="lyrics_listener_label">Lirik lagu Halo Awan</string>
     <string name="lyrics_access_needed">Aktifkan Halo Awan di sini supaya bisa tahu lagu yang sedang diputar</string>
+    <string name="pref_car_lyrics_start_shown_title">Tampilkan lirik saat mulai jalan</string>
+    <string name="pref_car_lyrics_start_shown_summary">Mati: lirik tersembunyi di awal setiap perjalanan; ucapkan wake word ditambah \"tampilkan lirik\" untuk memunculkannya. Selama perjalanan, wake word ditambah \"sembunyikan lirik\" atau \"tampilkan lirik\" tetap bisa dipakai, dan \"selalu tampilkan lirik\" atau \"selalu sembunyikan lirik\" mengubah setelan ini.</string>
+    <string name="pref_cat_lyrics">Lirik lagu</string>
+    <string name="pref_car_lyrics_access_title">Akses notifikasi</string>
+    <string name="pref_car_lyrics_access_ok">Diizinkan. Lirik bisa mengikuti lagu yang diputar.</string>
+    <string name="pref_car_lyrics_access_missing">Belum diizinkan: lirik tidak akan tampil. Ketuk untuk mengizinkan.</string>
+    <string name="pref_car_lyrics_position_title">Posisi</string>
+    <string name="pref_car_lyrics_size_title">Ukuran teks</string>
+    <string name="pref_car_lyrics_style_title">Gaya</string>
+    <string name="pref_car_lyrics_next_line_title">Tampilkan baris berikutnya</string>
+    <string name="pref_car_lyrics_next_line_summary">Baris lebih kecil dan redup di bawah baris sekarang, supaya mudah diikuti. Strip jadi lebih tinggi.</string>
+    <string name="pref_car_lyrics_night_dim_title">Lebih redup saat malam</string>
+    <string name="pref_car_lyrics_night_dim_summary">Menurunkan kecerahan lirik setelah matahari terbenam, supaya tidak menyilaukan.</string>
 </resources>

@@ -1,5 +1,6 @@
 package dev.caraalink.settings
 
+import dev.caraalink.lyrics.LyricStrip
 import dev.caraalink.voice.VoiceLanguage
 import dev.caraalink.wireless.RememberedCar
 import android.content.Context
@@ -225,6 +226,39 @@ object AppSettings {
     /** The playing song's lyrics on a strip over Android Auto, see CarLyrics. Off by default: it covers part of the screen. */
     fun carLyrics(context: Context): Boolean =
         prefs(context).getBoolean("car_lyrics", false)
+
+    /** Off: each drive starts with lyrics hidden until "<wake word>, tampilkan lirik". */
+    fun carLyricsStartShown(context: Context): Boolean =
+        prefs(context).getBoolean("car_lyrics_start_shown", true)
+    fun setCarLyricsStartShown(context: Context, value: Boolean) =
+        prefs(context).edit().putBoolean("car_lyrics_start_shown", value).apply()
+
+    fun carLyricsPosition(context: Context): LyricStrip.Position =
+        when (prefs(context).getString("car_lyrics_position", "bottom")) {
+            "top" -> LyricStrip.Position.TOP
+            else -> LyricStrip.Position.BOTTOM
+        }
+
+    fun carLyricsSize(context: Context): LyricStrip.Size =
+        when (prefs(context).getString("car_lyrics_size", "medium")) {
+            "small" -> LyricStrip.Size.SMALL
+            "large" -> LyricStrip.Size.LARGE
+            else -> LyricStrip.Size.MEDIUM
+        }
+
+    fun carLyricsStyle(context: Context): LyricStrip.Style =
+        when (prefs(context).getString("car_lyrics_style", "pill")) {
+            "band" -> LyricStrip.Style.BAND
+            "text" -> LyricStrip.Style.TEXT
+            else -> LyricStrip.Style.PILL
+        }
+
+    /** The line after the current one, smaller and dimmer, under it. */
+    fun carLyricsNextLine(context: Context): Boolean =
+        prefs(context).getBoolean("car_lyrics_next_line", false)
+
+    fun carLyricsNightDim(context: Context): Boolean =
+        prefs(context).getBoolean("car_lyrics_night_dim", true)
 
     fun updateAutoCheck(context: Context): Boolean =
         prefs(context).getBoolean("update_auto_check", true)

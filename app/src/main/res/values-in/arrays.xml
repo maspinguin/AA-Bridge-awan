@@ -34,4 +34,21 @@
         <item>Paksa aksesori</item>
         <item>Paksa host</item>
     </string-array>
+
+    <string-array name="car_lyrics_position_entries">
+        <item>Bawah</item>
+        <item>Atas</item>
+    </string-array>
+
+    <string-array name="car_lyrics_size_entries">
+        <item>Kecil</item>
+        <item>Sedang</item>
+        <item>Besar</item>
+    </string-array>
+
+    <string-array name="car_lyrics_style_entries">
+        <item>Pil (bulat, ramping)</item>
+        <item>Pita (selebar layar)</item>
+        <item>Teks saja (bergaris tepi)</item>
+    </string-array>
 </resources>

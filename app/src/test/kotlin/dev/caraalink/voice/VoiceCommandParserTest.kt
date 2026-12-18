@@ -69,4 +69,13 @@ class VoiceCommandParserTest {
         assertEquals(Heard(true, MediaAction.SHOW_LYRICS, VoiceLanguage.EN), parse("halo awan show lyrics"))
         assertEquals(MediaAction.PAUSE, parse("halo awan stop").action)
     }
+
+    @Test
+    fun `always-lyrics settings win over plain show and hide`() {
+        assertEquals(Heard(true, MediaAction.ALWAYS_SHOW_LYRICS, VoiceLanguage.ID), parse("halo awan selalu tampilkan lirik"))
+        assertEquals(Heard(true, MediaAction.ALWAYS_HIDE_LYRICS, VoiceLanguage.ID), parse("halo awan selalu sembunyikan lirik"))
+        assertEquals(Heard(true, MediaAction.ALWAYS_HIDE_LYRICS, VoiceLanguage.ID), parse("halo awan lirik selalu mati"))
+        assertEquals(Heard(true, MediaAction.ALWAYS_SHOW_LYRICS, VoiceLanguage.EN), parse("hello awan always show lyrics"))
+        assertEquals(MediaAction.SHOW_LYRICS, parse("halo awan tampilkan lirik").action)
+    }
 }

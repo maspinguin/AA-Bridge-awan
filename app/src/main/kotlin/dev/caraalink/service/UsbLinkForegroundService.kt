@@ -203,7 +203,7 @@ class UsbLinkForegroundService : Service() {
             acquireWakeLock()
             begin(accessory)
             VoiceCommands.start(this)
-            dev.caraalink.lyrics.CarLyrics.newDrive()
+            dev.caraalink.lyrics.CarLyrics.newDrive(this)
         }
     }
 
@@ -353,7 +353,7 @@ class UsbLinkForegroundService : Service() {
             return
         }
         VoiceCommands.start(this)
-        dev.caraalink.lyrics.CarLyrics.newDrive()
+        dev.caraalink.lyrics.CarLyrics.newDrive(this)
         wirelessLog.log("start wireless: looking for '${target.name}' ${target.address}")
         stopping = false
         acquireWakeLock()

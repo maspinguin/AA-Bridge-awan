@@ -86,4 +86,35 @@
         <item>accessory</item>
         <item>host</item>
     </string-array>
+
+    <string-array name="car_lyrics_position_entries">
+        <item>Bottom</item>
+        <item>Top</item>
+    </string-array>
+    <string-array name="car_lyrics_position_values">
+        <item>bottom</item>
+        <item>top</item>
+    </string-array>
+
+    <string-array name="car_lyrics_size_entries">
+        <item>Small</item>
+        <item>Medium</item>
+        <item>Large</item>
+    </string-array>
+    <string-array name="car_lyrics_size_values">
+        <item>small</item>
+        <item>medium</item>
+        <item>large</item>
+    </string-array>
+
+    <string-array name="car_lyrics_style_entries">
+        <item>Pill (rounded, narrow)</item>
+        <item>Band (full width)</item>
+        <item>Text only (outlined)</item>
+    </string-array>
+    <string-array name="car_lyrics_style_values">
+        <item>pill</item>
+        <item>band</item>
+        <item>text</item>
+    </string-array>
 </resources>
