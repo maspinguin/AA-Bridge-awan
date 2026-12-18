@@ -585,17 +585,8 @@ object VoiceCommands {
             }
             MediaAction.NOW_PLAYING -> {
                 if (!AppSettings.voiceNowPlaying(ctx)) return if (id) "Perintah ini mati di pengaturan" else "That command is off in settings"
-                val playing = try {
-                    CarLyrics.nowPlaying(ctx)
-                } catch (e: SecurityException) {
-                    return if (id) "Izinkan akses notifikasi dulu di pengaturan lirik" else "Allow notification access in the lyrics settings first"
-                }
-                val (title, artist) = playing ?: return if (id) "Tidak ada lagu yang diputar" else "Nothing is playing"
-                when {
-                    artist == null -> if (id) "Ini $title" else "This is $title"
-                    id -> "Ini $title dari $artist"
-                    else -> "This is $title by $artist"
-                }
+                val (title, artist) = CarLyrics.nowPlaying() ?: return if (id) "Tidak ada lagu yang diputar" else "Nothing is playing"
+                if (id) "Ini $title dari $artist" else "This is $title by $artist"
             }
         }
     }

@@ -90,15 +90,10 @@
     <string name="update_channel">App updates</string>
     <string name="update_tap">Tap to download and install</string>
     <string name="pref_car_lyrics_title">Song lyrics on the car screen</string>
-    <string name="pref_car_lyrics_summary">Shows the current line of the song playing (Spotify or another player) on a strip at the bottom of the car screen. Buttons under it still work. Needs Notification access and internet; lyrics come from lrclib.net. Turning it on takes effect on the next connection; the look below changes at once.</string>
-    <string name="lyrics_listener_label">Halo Awan song lyrics</string>
-    <string name="lyrics_access_needed">Turn on Halo Awan here so it can see which song is playing</string>
+    <string name="pref_car_lyrics_summary">Shows the current line of the song playing (Spotify or another player) on a strip at the bottom of the car screen. Buttons under it still work. Follows the song Android Auto is playing, no extra permission needed. Needs internet; lyrics come from lrclib.net. Turning it on takes effect on the next connection; the look below changes at once.</string>
     <string name="pref_car_lyrics_start_shown_title">Show lyrics when a drive starts</string>
     <string name="pref_car_lyrics_start_shown_summary">Off: lyrics start hidden each drive; say the wake word plus \"show lyrics\" to bring them up. Either way, the wake word plus \"hide lyrics\" or \"show lyrics\" switches them during the drive, and \"always show lyrics\" or \"always hide lyrics\" changes this setting.</string>
     <string name="pref_cat_lyrics">Song lyrics</string>
-    <string name="pref_car_lyrics_access_title">Notification access</string>
-    <string name="pref_car_lyrics_access_ok">Allowed. Lyrics can follow the song playing.</string>
-    <string name="pref_car_lyrics_access_missing">Not allowed yet: lyrics won\'t show. Tap to allow.</string>
     <string name="pref_car_lyrics_position_title">Position</string>
     <string name="pref_car_lyrics_size_title">Text size</string>
     <string name="pref_car_lyrics_style_title">Style</string>
@@ -120,7 +115,7 @@
     <string name="pref_auto_resume_music_title">Resume music on connect</string>
     <string name="pref_auto_resume_music_summary">Presses play a few seconds after the car connects, if nothing is playing.</string>
     <string name="pref_voice_now_playing_title">\"What song is this?\"</string>
-    <string name="pref_voice_now_playing_summary">The wake word plus \"what song is this\" answers with the title and artist. Needs the lyrics\' Notification access.</string>
+    <string name="pref_voice_now_playing_summary">The wake word plus \"what song is this\" answers with the title and artist.</string>
     <string name="drive_channel">Drive</string>
     <string name="parking_title">Your car is parked here</string>
     <string name="parking_text">Tap to open the spot in maps</string>

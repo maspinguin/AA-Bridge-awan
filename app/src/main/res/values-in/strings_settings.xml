@@ -90,15 +90,10 @@
     <string name="update_channel">Pembaruan aplikasi</string>
     <string name="update_tap">Ketuk untuk download dan pasang</string>
     <string name="pref_car_lyrics_title">Lirik lagu di layar mobil</string>
-    <string name="pref_car_lyrics_summary">Menampilkan baris lirik lagu yang sedang diputar (Spotify atau pemutar lain) di strip bagian bawah layar mobil. Tombol di belakangnya tetap bisa ditekan. Butuh akses notifikasi dan internet; lirik dari lrclib.net. Menyalakannya berlaku mulai koneksi berikutnya; tampilan di bawah langsung berubah.</string>
-    <string name="lyrics_listener_label">Lirik lagu Halo Awan</string>
-    <string name="lyrics_access_needed">Aktifkan Halo Awan di sini supaya bisa tahu lagu yang sedang diputar</string>
+    <string name="pref_car_lyrics_summary">Menampilkan baris lirik lagu yang sedang diputar (Spotify atau pemutar lain) di strip bagian bawah layar mobil. Tombol di belakangnya tetap bisa ditekan. Mengikuti lagu yang diputar di Android Auto, tanpa izin tambahan. Butuh internet; lirik dari lrclib.net. Menyalakannya berlaku mulai koneksi berikutnya; tampilan di bawah langsung berubah.</string>
     <string name="pref_car_lyrics_start_shown_title">Tampilkan lirik saat mulai jalan</string>
     <string name="pref_car_lyrics_start_shown_summary">Mati: lirik tersembunyi di awal setiap perjalanan; ucapkan wake word ditambah \"tampilkan lirik\" untuk memunculkannya. Selama perjalanan, wake word ditambah \"sembunyikan lirik\" atau \"tampilkan lirik\" tetap bisa dipakai, dan \"selalu tampilkan lirik\" atau \"selalu sembunyikan lirik\" mengubah setelan ini.</string>
     <string name="pref_cat_lyrics">Lirik lagu</string>
-    <string name="pref_car_lyrics_access_title">Akses notifikasi</string>
-    <string name="pref_car_lyrics_access_ok">Diizinkan. Lirik bisa mengikuti lagu yang diputar.</string>
-    <string name="pref_car_lyrics_access_missing">Belum diizinkan: lirik tidak akan tampil. Ketuk untuk mengizinkan.</string>
     <string name="pref_car_lyrics_position_title">Posisi</string>
     <string name="pref_car_lyrics_size_title">Ukuran teks</string>
     <string name="pref_car_lyrics_style_title">Gaya</string>
@@ -120,7 +115,7 @@
     <string name="pref_auto_resume_music_title">Lanjutkan musik saat tersambung</string>
     <string name="pref_auto_resume_music_summary">Menekan play beberapa detik setelah mobil tersambung, kalau belum ada yang diputar.</string>
     <string name="pref_voice_now_playing_title">\"Lagu apa ini?\"</string>
-    <string name="pref_voice_now_playing_summary">Wake word ditambah \"lagu apa ini\" dijawab dengan judul dan penyanyinya. Butuh akses notifikasi dari setelan lirik.</string>
+    <string name="pref_voice_now_playing_summary">Wake word ditambah \"lagu apa ini\" dijawab dengan judul dan penyanyinya.</string>
     <string name="drive_channel">Perjalanan</string>
     <string name="parking_title">Mobil diparkir di sini</string>
     <string name="parking_text">Ketuk untuk membuka lokasinya di peta</string>

@@ -597,6 +597,13 @@ class AaSessionProbe(
                         )
                         val response = AaProtobuf.Writer().int(1, 0).build() // status = STATUS_SUCCESS
                         channel.sendChannelControl(message.channelId, AaFraming.MSG_CHANNEL_OPEN_RESPONSE, response)
+                    } else if (message.channelId == AaServiceDiscovery.CHANNEL_MEDIA_PLAYBACK_STATUS) {
+                        // The song Android Auto's media card shows, for the lyrics and "lagu apa ini?".
+                        // Nothing to answer: the phone only tells, the head unit only listens.
+                        when (chId) {
+                            AaFraming.MSG_MEDIA_PLAYBACK_STATUS -> dev.caraalink.lyrics.NowPlaying.onStatus(chBody)
+                            AaFraming.MSG_MEDIA_PLAYBACK_METADATA -> dev.caraalink.lyrics.NowPlaying.onMetadata(chBody)
+                        }
                     } else if (chId == AaFraming.MSG_MEDIA_SETUP) {
                         // Setup{type=1}. Video/audio sinks answer with
                         // Config{status=READY(2), max_unacked,
@@ -846,6 +853,7 @@ class AaSessionProbe(
             isConnectionActive = false
             activeChannel = null
             if (dev.caraalink.voice.VoiceCommands.assistantButton === voiceButton) dev.caraalink.voice.VoiceCommands.assistantButton = null
+            dev.caraalink.lyrics.NowPlaying.clear()
             cachedCodecConfig = null
             cachedKeyframe = null
             if (micCapture != null) {

@@ -43,30 +43,6 @@ class SettingsActivity : AppCompatActivity() {
         override fun onResume() {
             super.onResume()
             preferenceManager.sharedPreferences?.registerOnSharedPreferenceChangeListener(prefsListener)
-            // Back from Android's own access screen, or access taken away since: say which.
-            findPreference<Preference>("car_lyrics_access")?.summary = getString(
-                if (dev.caraalink.lyrics.NowPlayingListener.granted(requireContext())) {
-                    dev.caraalink.R.string.pref_car_lyrics_access_ok
-                } else {
-                    dev.caraalink.R.string.pref_car_lyrics_access_missing
-                },
-            )
-        }
-
-        /** Opens Android's Notification access screen, which lets the lyrics see what's playing. */
-        private fun askLyricsAccess() {
-            val context = requireContext()
-            Toast.makeText(context, dev.caraalink.R.string.lyrics_access_needed, Toast.LENGTH_LONG).show()
-            // Android 11+ opens straight on this app's switch; older ones show the full list.
-            val direct = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
-                    android.provider.Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
-                    dev.caraalink.lyrics.NowPlayingListener.component(context).flattenToString(),
-                )
-            } else null
-            runCatching { startActivity(direct!!) }.recoverCatching {
-                startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            }
         }
 
         override fun onPause() {
@@ -91,14 +67,6 @@ class SettingsActivity : AppCompatActivity() {
                     if (asked) dev.caraalink.R.string.voice_packs_asked else dev.caraalink.R.string.voice_packs_unavailable,
                     Toast.LENGTH_LONG,
                 ).show()
-                true
-            }
-            findPreference<Preference>("car_lyrics")?.setOnPreferenceChangeListener { _, on ->
-                if (on == true && !dev.caraalink.lyrics.NowPlayingListener.granted(requireContext())) askLyricsAccess()
-                true
-            }
-            findPreference<Preference>("car_lyrics_access")?.setOnPreferenceClickListener {
-                askLyricsAccess()
                 true
             }
             findPreference<Preference>("car_profiles")?.setOnPreferenceClickListener {

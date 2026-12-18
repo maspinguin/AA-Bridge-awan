@@ -104,10 +104,6 @@
             android:summary="@string/pref_car_lyrics_start_shown_summary"
             android:defaultValue="true"
             android:dependency="car_lyrics" />
-        <Preference
-            android:key="car_lyrics_access"
-            android:title="@string/pref_car_lyrics_access_title"
-            android:dependency="car_lyrics" />
         <ListPreference
             android:key="car_lyrics_position"
             android:title="@string/pref_car_lyrics_position_title"
