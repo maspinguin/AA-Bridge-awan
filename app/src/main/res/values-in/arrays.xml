@@ -51,4 +51,34 @@
         <item>Pita (selebar layar)</item>
         <item>Teks saja (bergaris tepi)</item>
     </string-array>
+
+    <string-array name="speedometer_corner_entries">
+        <item>Kiri bawah</item>
+        <item>Kanan bawah</item>
+        <item>Kiri atas</item>
+        <item>Kanan atas</item>
+    </string-array>
+
+    <string-array name="speedometer_warn_entries">
+        <item>Tidak pernah</item>
+        <item>60 km/jam</item>
+        <item>80 km/jam</item>
+        <item>100 km/jam</item>
+        <item>120 km/jam</item>
+    </string-array>
+
+    <string-array name="speed_volume_entries">
+        <item>Mati</item>
+        <item>Sedikit (1 tingkat)</item>
+        <item>Sedang (sampai 2 tingkat)</item>
+        <item>Kuat (sampai 3 tingkat)</item>
+    </string-array>
+
+    <string-array name="rest_reminder_entries">
+        <item>Mati</item>
+        <item>Setelah 1 jam</item>
+        <item>Setelah 1,5 jam</item>
+        <item>Setelah 2 jam</item>
+        <item>Setelah 3 jam</item>
+    </string-array>
 </resources>

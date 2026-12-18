@@ -11,7 +11,14 @@ enum class VoiceLanguage(val tag: String, val locale: Locale) {
  * Media keys, plus the song lyrics on the car screen: shown or hidden for this drive,
  * or ALWAYS_*, which also saves whether lyrics show when a drive starts.
  */
-enum class MediaAction { NEXT, PREVIOUS, PAUSE, PLAY, SHOW_LYRICS, HIDE_LYRICS, ALWAYS_SHOW_LYRICS, ALWAYS_HIDE_LYRICS }
+enum class MediaAction {
+    NEXT, PREVIOUS, PAUSE, PLAY,
+    SHOW_LYRICS, HIDE_LYRICS, ALWAYS_SHOW_LYRICS, ALWAYS_HIDE_LYRICS,
+    /** Parked-only big lyrics; see CarLyrics.setKaraoke. */
+    KARAOKE_ON, KARAOKE_OFF,
+    /** "lagu apa ini?": says the title and artist. */
+    NOW_PLAYING,
+}
 
 /**
  * What one recognizer transcript held: the wake word, a media action, and the language that action was said in.
@@ -36,7 +43,14 @@ object VoiceCommandParser {
     // Checked in this order: "putar lagu sebelumnya" is PREVIOUS, not PLAY,
     // "selalu tampilkan lirik" is the setting, not just SHOW_LYRICS, and
     // "matikan lirik" / "stop lyrics" hide the lyrics instead of pausing the music.
-    private val PHRASES = phrases(MediaAction.ALWAYS_SHOW_LYRICS, VoiceLanguage.ID, "selalu tampilkan lirik", "lirik selalu tampil", "lirik selalu muncul", "lirik selalu nyala") +
+    // "stop karaoke" and "keluar karaoke" before plain "karaoke".
+    private val PHRASES = phrases(MediaAction.NOW_PLAYING, VoiceLanguage.ID, "lagu apa ini", "ini lagu apa", "lagu apa", "judul lagu", "siapa penyanyinya") +
+        phrases(MediaAction.NOW_PLAYING, VoiceLanguage.EN, "what song is this", "what song", "what s playing", "what is playing", "song name") +
+        phrases(MediaAction.KARAOKE_OFF, VoiceLanguage.ID, "keluar karaoke", "tutup karaoke", "matikan karaoke", "selesai karaoke", "sudah karaoke") +
+        phrases(MediaAction.KARAOKE_OFF, VoiceLanguage.EN, "exit karaoke", "stop karaoke", "close karaoke", "karaoke off") +
+        phrases(MediaAction.KARAOKE_ON, VoiceLanguage.ID, "mode karaoke", "mulai karaoke", "nyalakan karaoke", "karaokean", "karaoke") +
+        phrases(MediaAction.KARAOKE_ON, VoiceLanguage.EN, "karaoke mode", "start karaoke", "karaoke on") +
+        phrases(MediaAction.ALWAYS_SHOW_LYRICS, VoiceLanguage.ID, "selalu tampilkan lirik", "lirik selalu tampil", "lirik selalu muncul", "lirik selalu nyala") +
         phrases(MediaAction.ALWAYS_SHOW_LYRICS, VoiceLanguage.EN, "always show lyrics", "lyrics always on", "always show lyric") +
         phrases(MediaAction.ALWAYS_HIDE_LYRICS, VoiceLanguage.ID, "selalu sembunyikan lirik", "lirik selalu sembunyi", "lirik selalu disembunyikan", "lirik selalu mati") +
         phrases(MediaAction.ALWAYS_HIDE_LYRICS, VoiceLanguage.EN, "always hide lyrics", "lyrics always off", "always hide lyric") +

@@ -117,4 +117,60 @@
         <item>band</item>
         <item>text</item>
     </string-array>
+
+    <string-array name="speedometer_corner_entries">
+        <item>Bottom left</item>
+        <item>Bottom right</item>
+        <item>Top left</item>
+        <item>Top right</item>
+    </string-array>
+    <string-array name="speedometer_corner_values">
+        <item>bottom_left</item>
+        <item>bottom_right</item>
+        <item>top_left</item>
+        <item>top_right</item>
+    </string-array>
+
+    <string-array name="speedometer_warn_entries">
+        <item>Never</item>
+        <item>60 km/h</item>
+        <item>80 km/h</item>
+        <item>100 km/h</item>
+        <item>120 km/h</item>
+    </string-array>
+    <string-array name="speedometer_warn_values">
+        <item>0</item>
+        <item>60</item>
+        <item>80</item>
+        <item>100</item>
+        <item>120</item>
+    </string-array>
+
+    <string-array name="speed_volume_entries">
+        <item>Off</item>
+        <item>A little (1 step)</item>
+        <item>Medium (up to 2 steps)</item>
+        <item>Strong (up to 3 steps)</item>
+    </string-array>
+    <string-array name="speed_volume_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+
+    <string-array name="rest_reminder_entries">
+        <item>Off</item>
+        <item>After 1 hour</item>
+        <item>After 1.5 hours</item>
+        <item>After 2 hours</item>
+        <item>After 3 hours</item>
+    </string-array>
+    <string-array name="rest_reminder_values">
+        <item>0</item>
+        <item>60</item>
+        <item>90</item>
+        <item>120</item>
+        <item>180</item>
+    </string-array>
 </resources>

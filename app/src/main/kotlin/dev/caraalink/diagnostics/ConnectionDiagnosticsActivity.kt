@@ -28,7 +28,7 @@ class ConnectionDiagnosticsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         statusView = TextView(this).apply {
-            setTextColor(Color.parseColor("#F2F5F7"))
+            setTextColor(Color.parseColor("#EAF0F8"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             setLineSpacing(dp(6).toFloat(), 1f)
         }
@@ -36,10 +36,10 @@ class ConnectionDiagnosticsActivity : Activity() {
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
-            setBackgroundColor(Color.parseColor("#0E1116"))
+            setBackgroundColor(Color.parseColor("#0B1422"))
             addView(TextView(this@ConnectionDiagnosticsActivity).apply {
                 text = "Connection diagnostics"
-                setTextColor(Color.parseColor("#F2F5F7"))
+                setTextColor(Color.parseColor("#EAF0F8"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
                 setPadding(0, 0, 0, dp(20))
             })

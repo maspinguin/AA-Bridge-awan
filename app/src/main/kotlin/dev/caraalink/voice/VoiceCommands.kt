@@ -159,7 +159,7 @@ object VoiceCommands {
     private val warmUp = Runnable {
         val app = context ?: return@Runnable
         // Also speaks the wake word into Assistant, so it's needed without spoken replies too.
-        if (AppSettings.voiceReply(app) || AppSettings.voiceWakeAssistant(app)) {
+        if (AppSettings.voiceReply(app) || AppSettings.voiceWakeAssistant(app) || AppSettings.restReminderMinutes(app) > 0) {
             tts = TextToSpeech(app) { status ->
                 handler.post {
                     ttsReady = status == TextToSpeech.SUCCESS
@@ -433,9 +433,9 @@ object VoiceCommands {
             awaitingUntil = 0
             val language = replyLanguage(ctx, result.language)
             logger?.log("heard \"$text\" -> $action ($language)")
-            val done = press(ctx, action)
+            val answer = perform(ctx, action, language)
             if (!final) cancelListening()
-            say(if (done) reply(action, language) else lyricsOff(language), language)
+            say(answer, language)
         } else if (final && parsed.any { it.second.woke }) {
             wakeAlone(ctx, texts.first(), wakeOnly = parsed.first().second.wakeOnly)
         } else if (!final) {
@@ -562,52 +562,62 @@ object VoiceCommands {
         return language
     }
 
-    private fun reply(action: MediaAction, language: VoiceLanguage): String = when (language) {
-        VoiceLanguage.ID -> when (action) {
-            MediaAction.NEXT -> "Lagu berikutnya"
-            MediaAction.PREVIOUS -> "Lagu sebelumnya"
-            MediaAction.PAUSE -> "Dijeda"
-            MediaAction.PLAY -> "Diputar"
-            MediaAction.SHOW_LYRICS -> "Lirik ditampilkan"
-            MediaAction.HIDE_LYRICS -> "Lirik disembunyikan"
-            MediaAction.ALWAYS_SHOW_LYRICS -> "Lirik selalu ditampilkan"
-            MediaAction.ALWAYS_HIDE_LYRICS -> "Lirik selalu disembunyikan"
-        }
-        VoiceLanguage.EN -> when (action) {
-            MediaAction.NEXT -> "Next song"
-            MediaAction.PREVIOUS -> "Previous song"
-            MediaAction.PAUSE -> "Paused"
-            MediaAction.PLAY -> "Playing"
-            MediaAction.SHOW_LYRICS -> "Showing lyrics"
-            MediaAction.HIDE_LYRICS -> "Lyrics hidden"
-            MediaAction.ALWAYS_SHOW_LYRICS -> "Lyrics always on"
-            MediaAction.ALWAYS_HIDE_LYRICS -> "Lyrics always hidden"
+    /** Does [action] and returns what to answer, in [language]. */
+    private fun perform(ctx: Context, action: MediaAction, language: VoiceLanguage): String {
+        val id = language == VoiceLanguage.ID
+        val lyricsOff = if (id) "Lirik belum dinyalakan di pengaturan" else "Lyrics are off in settings"
+        return when (action) {
+            MediaAction.NEXT -> key(ctx, KeyEvent.KEYCODE_MEDIA_NEXT, if (id) "Lagu berikutnya" else "Next song")
+            MediaAction.PREVIOUS -> key(ctx, KeyEvent.KEYCODE_MEDIA_PREVIOUS, if (id) "Lagu sebelumnya" else "Previous song")
+            MediaAction.PAUSE -> key(ctx, KeyEvent.KEYCODE_MEDIA_PAUSE, if (id) "Dijeda" else "Paused")
+            MediaAction.PLAY -> key(ctx, KeyEvent.KEYCODE_MEDIA_PLAY, if (id) "Diputar" else "Playing")
+            MediaAction.SHOW_LYRICS -> if (!CarLyrics.setHidden(ctx, false)) lyricsOff else if (id) "Lirik ditampilkan" else "Showing lyrics"
+            MediaAction.HIDE_LYRICS -> if (!CarLyrics.setHidden(ctx, true)) lyricsOff else if (id) "Lirik disembunyikan" else "Lyrics hidden"
+            MediaAction.ALWAYS_SHOW_LYRICS ->
+                if (!CarLyrics.setStartShown(ctx, true)) lyricsOff else if (id) "Lirik selalu ditampilkan" else "Lyrics always on"
+            MediaAction.ALWAYS_HIDE_LYRICS ->
+                if (!CarLyrics.setStartShown(ctx, false)) lyricsOff else if (id) "Lirik selalu disembunyikan" else "Lyrics always hidden"
+            MediaAction.KARAOKE_ON, MediaAction.KARAOKE_OFF -> when (CarLyrics.setKaraoke(ctx, action == MediaAction.KARAOKE_ON)) {
+                CarLyrics.Karaoke.ON -> if (id) "Mode karaoke" else "Karaoke mode"
+                CarLyrics.Karaoke.OFF -> if (id) "Karaoke ditutup" else "Karaoke closed"
+                CarLyrics.Karaoke.NOT_PARKED -> if (id) "Karaoke hanya bisa saat parkir" else "Karaoke only works while parked"
+                CarLyrics.Karaoke.DISABLED -> if (id) "Karaoke belum dinyalakan di pengaturan" else "Karaoke is off in settings"
+            }
+            MediaAction.NOW_PLAYING -> {
+                if (!AppSettings.voiceNowPlaying(ctx)) return if (id) "Perintah ini mati di pengaturan" else "That command is off in settings"
+                val playing = try {
+                    CarLyrics.nowPlaying(ctx)
+                } catch (e: SecurityException) {
+                    return if (id) "Izinkan akses notifikasi dulu di pengaturan lirik" else "Allow notification access in the lyrics settings first"
+                }
+                val (title, artist) = playing ?: return if (id) "Tidak ada lagu yang diputar" else "Nothing is playing"
+                when {
+                    artist == null -> if (id) "Ini $title" else "This is $title"
+                    id -> "Ini $title dari $artist"
+                    else -> "This is $title by $artist"
+                }
+            }
         }
     }
 
-    private fun lyricsOff(language: VoiceLanguage) = when (language) {
-        VoiceLanguage.ID -> "Lirik belum dinyalakan di pengaturan"
-        VoiceLanguage.EN -> "Lyrics are off in settings"
+    /** Media keys go to the app that last played, the same one Android Auto shows. */
+    private fun key(ctx: Context, code: Int, answer: String): String {
+        ctx.getSystemService(AudioManager::class.java)?.let { audio ->
+            audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+            audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+        }
+        return answer
     }
 
     /**
-     * Media keys go to the app that last played, the same one Android Auto shows.
-     * False only for a lyrics command while lyrics are off in Settings.
+     * Speaks [text], in the reply language, unasked, e.g. the rest reminder. False when
+     * it can't now (no TTS, or Assistant has the mic), so the caller can notify instead.
      */
-    private fun press(ctx: Context, action: MediaAction): Boolean {
-        val code = when (action) {
-            MediaAction.NEXT -> KeyEvent.KEYCODE_MEDIA_NEXT
-            MediaAction.PREVIOUS -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
-            MediaAction.PAUSE -> KeyEvent.KEYCODE_MEDIA_PAUSE
-            MediaAction.PLAY -> KeyEvent.KEYCODE_MEDIA_PLAY
-            MediaAction.SHOW_LYRICS -> return CarLyrics.setHidden(ctx, false)
-            MediaAction.HIDE_LYRICS -> return CarLyrics.setHidden(ctx, true)
-            MediaAction.ALWAYS_SHOW_LYRICS -> return CarLyrics.setStartShown(ctx, true)
-            MediaAction.ALWAYS_HIDE_LYRICS -> return CarLyrics.setStartShown(ctx, false)
-        }
-        val audio = ctx.getSystemService(AudioManager::class.java) ?: return true
-        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
-        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+    fun announce(text: (VoiceLanguage) -> String): Boolean {
+        val ctx = context ?: return false
+        if (tts == null || !ttsReady || aaMicOpen) return false
+        val language = AppSettings.voiceLanguage(ctx) ?: lastLanguage
+        say(text(language), language, always = true)
         return true
     }
 
@@ -616,10 +626,13 @@ object VoiceCommands {
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
 
-    /** Speaks [text] over lowered music, not listening meanwhile so the reply can't trigger itself. */
-    private fun say(text: String, language: VoiceLanguage) {
+    /**
+     * Speaks [text] over lowered music, not listening meanwhile so the reply can't trigger itself.
+     * [always]: speak even with spoken replies off, for something the owner asked for separately.
+     */
+    private fun say(text: String, language: VoiceLanguage, always: Boolean = false) {
         val engine = tts
-        if (engine == null || !ttsReady || context?.let { AppSettings.voiceReply(it) } != true) {
+        if (engine == null || !ttsReady || (!always && context?.let { AppSettings.voiceReply(it) } != true)) {
             listenSoon(250)
             return
         }

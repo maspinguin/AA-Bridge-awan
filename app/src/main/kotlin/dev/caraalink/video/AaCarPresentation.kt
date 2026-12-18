@@ -172,6 +172,11 @@ class AaCarPresentation(
         lyricStrip = dev.caraalink.lyrics.LyricStrip(context).also {
             root.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
+        // GPS speed in a corner; also takes no touch. Above the lyrics, so karaoke can't cover it.
+        root.addView(
+            dev.caraalink.drive.SpeedometerView(context),
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+        )
         dev.caraalink.diagnostics.PerfStats.attachHud(context, root)
         setContentView(root)
     }

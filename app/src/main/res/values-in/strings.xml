@@ -74,10 +74,10 @@
     <string name="help_ask_q">HP bertanya aplikasi mana yang dibuka</string>
     <string name="help_ask_a">Pilih Halo Awan, lalu Selalu. Tidak akan ditanya lagi.</string>
     <string name="help_setup_again">Jalankan setup lagi</string>
-    <string name="made_by">Dibuat oleh Ali Morgan</string>
-    <string name="about_modified_by">Dimodifikasi oleh maspinguin</string>
+    <string name="about_modified_by">Dibuat oleh maspinguin</string>
     <string name="about_mod_version">Versi %1$s · berbasis AA Bridge %2$s</string>
-    <string name="about_support_author">Dukung pembuat aslinya</string>
+    <string name="about_donate">Dukung maspinguin lewat Saweria</string>
+    <string name="about_base">Berbasis AA Bridge %1$s</string>
     <string name="about_credit">Berbasis CarAALink oleh JObersi10</string>
     <string name="about_license">Gratis dan open source, GPL-3.0</string>
     <string name="about_source">Kode sumber</string>
@@ -101,4 +101,5 @@
     <string name="tile_link">Sambungan</string>
     <string name="link_wireless_short">Nirkabel</string>
     <string name="link_cable_short">Kabel</string>
+    <string name="home_donate">❤️ Dukung maspinguin · Saweria</string>
 </resources>

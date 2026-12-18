@@ -29,8 +29,8 @@ import java.net.URL
  */
 object UpdateChecker {
 
-    private const val OWNER = "alimorgaan"
-    private const val REPO = "AA-Bridge"
+    private const val OWNER = "maspinguin"
+    private const val REPO = "AA-Bridge-awan"
     private const val CHANNEL_ID = "app_updates"
     private const val NOTIFICATION_ID = 4
 
@@ -70,10 +70,25 @@ object UpdateChecker {
     private fun checkLatestRelease(): UpdateInfo? {
         val body = get("https://api.github.com/repos/$OWNER/$REPO/releases/latest") ?: return null
         val json = JSONObject(body)
-        val tag = json.getString("tag_name").removePrefix("v")
-        // Releases are AA Bridge's own, so compare against the release this mod builds on.
-        if (tag == BuildConfig.BASE_VERSION) return null
+        // Tags like "v1.1.0" or "halo-awan-v1.1.0": only the numbers count.
+        val tag = versionOf(json.getString("tag_name")) ?: return null
+        if (!isNewer(tag, BuildConfig.VERSION_NAME)) return null
         return UpdateInfo(tag, json.getString("html_url"), apkAssetUrl(json))
+    }
+
+    /** "halo-awan-v1.1.0" -> "1.1.0"; null when the tag holds no version. */
+    internal fun versionOf(tag: String): String? = Regex("""\d+(\.\d+)*""").find(tag)?.value
+
+    /** Part by part, so 1.10.0 is newer than 1.9.0; a missing part counts as 0. */
+    internal fun isNewer(candidate: String, current: String): Boolean {
+        val a = candidate.split('.').map { it.toIntOrNull() ?: 0 }
+        val b = (versionOf(current) ?: current).split('.').map { it.toIntOrNull() ?: 0 }
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        return false
     }
 
     /** First `.apk` asset's direct download URL, or null if the release has none attached. */

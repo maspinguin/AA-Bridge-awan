@@ -1,5 +1,6 @@
 package dev.caraalink.settings
 
+import dev.caraalink.drive.SpeedometerView
 import dev.caraalink.lyrics.LyricStrip
 import dev.caraalink.voice.VoiceLanguage
 import dev.caraalink.wireless.RememberedCar
@@ -30,19 +31,7 @@ object AppSettings {
     fun carConnectedOnce(context: Context): Boolean = prefs(context).getBoolean("car_connected_once", false)
     fun setCarConnectedOnce(context: Context) = prefs(context).edit().putBoolean("car_connected_once", true).apply()
 
-    fun supportHelped(context: Context): Boolean = prefs(context).getBoolean("support_helped", false)
-    fun setSupportHelped(context: Context) = prefs(context).edit().putBoolean("support_helped", true).apply()
-    fun supported(context: Context): Boolean = prefs(context).getBoolean("support_supported", false)
-    fun setSupported(context: Context) = prefs(context).edit().putBoolean("support_supported", true).apply()
-    fun supportPopupShownAt(context: Context): Long = prefs(context).getLong("support_popup_shown_at", 0L)
-    fun setSupportPopupShownAt(context: Context, at: Long) = prefs(context).edit().putLong("support_popup_shown_at", at).apply()
-    fun supportCarPageShownAt(context: Context): Long = prefs(context).getLong("support_car_page_shown_at", 0L)
-    fun setSupportCarPageShownAt(context: Context, at: Long) = prefs(context).edit().putLong("support_car_page_shown_at", at).apply()
 
-    /** Developer tools: as if Android Auto just worked and no ask was ever shown. */
-    fun resetSupportAsks(context: Context) = prefs(context).edit()
-        .putBoolean("support_helped", true).putBoolean("support_supported", false)
-        .putLong("support_popup_shown_at", 0L).putLong("support_car_page_shown_at", 0L).apply()
 
     fun wirelessCar(context: Context): RememberedCar? {
         val p = prefs(context)
@@ -259,6 +248,50 @@ object AppSettings {
 
     fun carLyricsNightDim(context: Context): Boolean =
         prefs(context).getBoolean("car_lyrics_night_dim", true)
+
+    /** Parked-only big lyrics, by voice ("<wake word>, mode karaoke"). */
+    fun karaoke(context: Context): Boolean =
+        prefs(context).getBoolean("car_lyrics_karaoke", true)
+
+    /** "<wake word>, lagu apa ini?" answers with the title and artist. */
+    fun voiceNowPlaying(context: Context): Boolean =
+        prefs(context).getBoolean("voice_now_playing", true)
+
+    // Drive features, see dev.caraalink.drive.
+
+    fun speedometer(context: Context): Boolean =
+        prefs(context).getBoolean("speedometer", false)
+
+    fun speedometerCorner(context: Context): SpeedometerView.Corner =
+        when (prefs(context).getString("speedometer_corner", "bottom_left")) {
+            "top_left" -> SpeedometerView.Corner.TOP_LEFT
+            "top_right" -> SpeedometerView.Corner.TOP_RIGHT
+            "bottom_right" -> SpeedometerView.Corner.BOTTOM_RIGHT
+            else -> SpeedometerView.Corner.BOTTOM_LEFT
+        }
+
+    /** The speedometer turns red from this speed; 0 never. */
+    fun speedometerWarnKmh(context: Context): Int =
+        prefs(context).getString("speedometer_warn_kmh", "0")?.toIntOrNull() ?: 0
+
+    /** How many volume steps the music may go up at speed; 0 off. */
+    fun speedVolumeSteps(context: Context): Int =
+        prefs(context).getString("speed_volume", "0")?.toIntOrNull()?.coerceIn(0, 3) ?: 0
+
+    /** Minutes of driving before suggesting a break; 0 off. */
+    fun restReminderMinutes(context: Context): Int =
+        prefs(context).getString("rest_reminder_minutes", "120")?.toIntOrNull() ?: 120
+
+    fun parkingSpot(context: Context): Boolean =
+        prefs(context).getBoolean("parking_spot", true)
+
+    /** Presses play once the car connects, if nothing is playing. */
+    fun autoResumeMusic(context: Context): Boolean =
+        prefs(context).getBoolean("auto_resume_music", false)
+
+    /** The small Saweria link at the foot of Home. */
+    fun homeDonateLink(context: Context): Boolean =
+        prefs(context).getBoolean("home_donate_link", true)
 
     fun updateAutoCheck(context: Context): Boolean =
         prefs(context).getBoolean("update_auto_check", true)

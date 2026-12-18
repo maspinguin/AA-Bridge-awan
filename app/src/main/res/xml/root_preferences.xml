@@ -144,6 +144,60 @@
             android:summary="@string/pref_car_lyrics_night_dim_summary"
             android:defaultValue="true"
             android:dependency="car_lyrics" />
+        <SwitchPreferenceCompat
+            android:key="car_lyrics_karaoke"
+            android:title="@string/pref_car_lyrics_karaoke_title"
+            android:summary="@string/pref_car_lyrics_karaoke_summary"
+            android:defaultValue="true"
+            android:dependency="car_lyrics" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/pref_cat_drive">
+        <SwitchPreferenceCompat
+            android:key="speedometer"
+            android:title="@string/pref_speedometer_title"
+            android:summary="@string/pref_speedometer_summary"
+            android:defaultValue="false" />
+        <ListPreference
+            android:key="speedometer_corner"
+            android:title="@string/pref_speedometer_corner_title"
+            android:summary="%s"
+            android:entries="@array/speedometer_corner_entries"
+            android:entryValues="@array/speedometer_corner_values"
+            android:defaultValue="bottom_left"
+            android:dependency="speedometer" />
+        <ListPreference
+            android:key="speedometer_warn_kmh"
+            android:title="@string/pref_speedometer_warn_title"
+            android:summary="%s"
+            android:entries="@array/speedometer_warn_entries"
+            android:entryValues="@array/speedometer_warn_values"
+            android:defaultValue="0"
+            android:dependency="speedometer" />
+        <ListPreference
+            android:key="speed_volume"
+            android:title="@string/pref_speed_volume_title"
+            android:summary="%s"
+            android:entries="@array/speed_volume_entries"
+            android:entryValues="@array/speed_volume_values"
+            android:defaultValue="0" />
+        <ListPreference
+            android:key="rest_reminder_minutes"
+            android:title="@string/pref_rest_reminder_title"
+            android:summary="%s"
+            android:entries="@array/rest_reminder_entries"
+            android:entryValues="@array/rest_reminder_values"
+            android:defaultValue="120" />
+        <SwitchPreferenceCompat
+            android:key="parking_spot"
+            android:title="@string/pref_parking_spot_title"
+            android:summary="@string/pref_parking_spot_summary"
+            android:defaultValue="true" />
+        <SwitchPreferenceCompat
+            android:key="auto_resume_music"
+            android:title="@string/pref_auto_resume_music_title"
+            android:summary="@string/pref_auto_resume_music_summary"
+            android:defaultValue="false" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/pref_cat_voice_commands">
@@ -171,6 +225,12 @@
             android:entries="@array/voice_language_entries"
             android:entryValues="@array/voice_language_values"
             android:defaultValue="auto"
+            android:dependency="voice_commands" />
+        <SwitchPreferenceCompat
+            android:key="voice_now_playing"
+            android:title="@string/pref_voice_now_playing_title"
+            android:summary="@string/pref_voice_now_playing_summary"
+            android:defaultValue="true"
             android:dependency="voice_commands" />
         <SwitchPreferenceCompat
             android:key="voice_reply"
@@ -204,6 +264,14 @@
             android:entries="@array/usb_role_entries"
             android:entryValues="@array/usb_role_values"
             android:defaultValue="auto" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/pref_cat_support">
+        <SwitchPreferenceCompat
+            android:key="home_donate_link"
+            android:title="@string/pref_home_donate_link_title"
+            android:summary="@string/pref_home_donate_link_summary"
+            android:defaultValue="true" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/pref_cat_updates">

@@ -27,7 +27,7 @@ object LyricsSource {
     private const val CACHE_SIZE = 32
     /** LRCLIB's durations and the player's can differ a little for the same recording. */
     private const val DURATION_SLACK_S = 3
-    private const val USER_AGENT = "AA-Bridge (https://github.com/alimorgaan/AA-Bridge)"
+    private const val USER_AGENT = "Halo-Awan (https://github.com/maspinguin/AA-Bridge-awan)"
     private val TITLE_EXTRAS = Regex("""\s*[(\[](feat|ft|with)\.?\s[^)\]]*[)\]]""", RegexOption.IGNORE_CASE)
 
     private val io = Executors.newSingleThreadExecutor { r ->

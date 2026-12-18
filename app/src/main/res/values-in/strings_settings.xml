@@ -106,4 +106,27 @@
     <string name="pref_car_lyrics_next_line_summary">Baris lebih kecil dan redup di bawah baris sekarang, supaya mudah diikuti. Strip jadi lebih tinggi.</string>
     <string name="pref_car_lyrics_night_dim_title">Lebih redup saat malam</string>
     <string name="pref_car_lyrics_night_dim_summary">Menurunkan kecerahan lirik setelah matahari terbenam, supaya tidak menyilaukan.</string>
+    <string name="pref_car_lyrics_karaoke_title">Karaoke saat parkir</string>
+    <string name="pref_car_lyrics_karaoke_summary">Ucapkan wake word ditambah \"mode karaoke\" saat parkir: lirik memenuhi layar mobil, besar, dengan baris sebelum dan sesudahnya. Otomatis tertutup begitu mobil jalan, atau ucapkan \"keluar karaoke\".</string>
+    <string name="pref_cat_drive">Perjalanan</string>
+    <string name="pref_speedometer_title">Speedometer</string>
+    <string name="pref_speedometer_summary">Kecepatan dari GPS di pojok layar mobil. Ketukan tetap tembus ke Android Auto di belakangnya.</string>
+    <string name="pref_speedometer_corner_title">Posisi speedometer</string>
+    <string name="pref_speedometer_warn_title">Merah mulai</string>
+    <string name="pref_speed_volume_title">Lebih keras saat ngebut</string>
+    <string name="pref_rest_reminder_title">Pengingat istirahat</string>
+    <string name="pref_parking_spot_title">Ingat lokasi parkir</string>
+    <string name="pref_parking_spot_summary">Saat mobil terputus, notifikasi untuk membuka lokasinya di aplikasi peta.</string>
+    <string name="pref_auto_resume_music_title">Lanjutkan musik saat tersambung</string>
+    <string name="pref_auto_resume_music_summary">Menekan play beberapa detik setelah mobil tersambung, kalau belum ada yang diputar.</string>
+    <string name="pref_voice_now_playing_title">\"Lagu apa ini?\"</string>
+    <string name="pref_voice_now_playing_summary">Wake word ditambah \"lagu apa ini\" dijawab dengan judul dan penyanyinya. Butuh akses notifikasi dari setelan lirik.</string>
+    <string name="drive_channel">Perjalanan</string>
+    <string name="parking_title">Mobil diparkir di sini</string>
+    <string name="parking_text">Ketuk untuk membuka lokasinya di peta</string>
+    <string name="parking_pin">Mobil</string>
+    <string name="rest_title">Waktunya istirahat</string>
+    <string name="pref_cat_support">Dukungan</string>
+    <string name="pref_home_donate_link_title">Link dukungan di layar utama</string>
+    <string name="pref_home_donate_link_summary">Link Saweria kecil di bagian bawah layar utama. Kalau dimatikan, link tetap ada di Settings dan Tentang.</string>
 </resources>

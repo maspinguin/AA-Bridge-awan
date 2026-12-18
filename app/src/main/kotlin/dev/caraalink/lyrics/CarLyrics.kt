@@ -12,6 +12,7 @@ import android.os.SystemClock
 import androidx.preference.PreferenceManager
 import dev.caraalink.aa.NightMode
 import dev.caraalink.diagnostics.DiagnosticLogger
+import dev.caraalink.drive.DriveMonitor
 import dev.caraalink.settings.AppSettings
 
 /**
@@ -45,6 +46,8 @@ object CarLyrics {
     private var shown = -2
     /** Hidden by voice ("<wake word>, sembunyikan lirik") until said otherwise or the next drive. */
     private var hidden = false
+
+    enum class Karaoke { ON, OFF, NOT_PARKED, DISABLED }
 
     private val tick = Runnable { update() }
 
@@ -101,6 +104,7 @@ object CarLyrics {
     fun setHidden(context: Context, hide: Boolean): Boolean {
         if (!AppSettings.carLyrics(context)) return false
         hidden = hide
+        if (hide) view?.karaoke = false
         shown = -2
         update()
         return true
@@ -116,6 +120,45 @@ object CarLyrics {
         return setHidden(context, !shown)
     }
 
+    /**
+     * Karaoke: the lyrics large over the whole car screen, only while parked
+     * (see [DriveMonitor.mayShowParked]); moving ends it, see [onMoving].
+     */
+    fun setKaraoke(context: Context, on: Boolean): Karaoke {
+        val strip = view
+        if (!AppSettings.carLyrics(context) || !AppSettings.karaoke(context) || strip == null) return Karaoke.DISABLED
+        if (on && !DriveMonitor.mayShowParked()) return Karaoke.NOT_PARKED
+        if (on) hidden = false
+        strip.karaoke = on
+        shown = -2
+        update()
+        return if (on) Karaoke.ON else Karaoke.OFF
+    }
+
+    /** The car started moving: nothing parked-only stays on screen. */
+    fun onMoving() {
+        val strip = view ?: return
+        if (!strip.karaoke) return
+        logger?.log("moving; karaoke off")
+        strip.karaoke = false
+        shown = -2
+        update()
+    }
+
+    /**
+     * Title and artist of what's playing, for "<wake word>, lagu apa ini?". Null when
+     * nothing is; throws SecurityException without Notification access.
+     */
+    fun nowPlaying(context: Context): Pair<String, String?>? {
+        val metadata = controller?.metadata ?: run {
+            val msm = context.getSystemService(MediaSessionManager::class.java) ?: return null
+            val list = msm.getActiveSessions(NowPlayingListener.component(context))
+            (list.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: list.firstOrNull())?.metadata
+        }
+        val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() } ?: return null
+        return title to metadata.getString(MediaMetadata.METADATA_KEY_ARTIST)?.takeIf { it.isNotBlank() }
+    }
+
     /** A new connection: back to the owner's choice of shown or hidden at the start, whatever was said last drive. */
     fun newDrive(context: Context) {
         val startHidden = !AppSettings.carLyricsStartShown(context)
@@ -127,6 +170,7 @@ object CarLyrics {
         runCatching { sessions?.removeOnActiveSessionsChangedListener(sessionsChanged) }
         context?.let { PreferenceManager.getDefaultSharedPreferences(it).unregisterOnSharedPreferenceChangeListener(looks) }
         controller?.unregisterCallback(callback)
+        view?.karaoke = false
         view?.hide()
         sessions = null
         controller = null
@@ -205,6 +249,6 @@ object CarLyrics {
         shown = index
         val strip = view ?: return
         val text = if (l != null && index >= 0) l.line(index) else ""
-        if (text.isEmpty()) strip.hide() else strip.show(text, l?.lineOrNull(index + 1)?.takeIf { it.isNotEmpty() })
+        if (text.isEmpty()) strip.hide() else strip.show(text, l?.lineOrNull(index + 1)?.takeIf { it.isNotEmpty() }, l?.lineOrNull(index - 1))
     }
 }

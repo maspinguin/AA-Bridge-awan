@@ -126,7 +126,7 @@ private fun stopLink(context: Context) {
 }
 
 @Composable
-fun HomeScreen(onOpenSettings: () -> Unit, onOpenNearby: () -> Unit, showSupportBanner: Boolean, onOpenSupport: () -> Unit) {
+fun HomeScreen(onOpenSettings: () -> Unit, onOpenNearby: () -> Unit) {
     val context = LocalContext.current
     val serverRunning = rememberServerRunning()
     val connection = rememberConnection()
@@ -149,7 +149,6 @@ fun HomeScreen(onOpenSettings: () -> Unit, onOpenNearby: () -> Unit, showSupport
             .systemBarsPadding(),
     ) {
         DashTopBar(onOpenSettings)
-        if (showSupportBanner) SupportBanner(onOpenSupport, Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -224,6 +223,7 @@ fun HomeScreen(onOpenSettings: () -> Unit, onOpenNearby: () -> Unit, showSupport
             Spacer(Modifier.height(16.dp))
             HomeActions(state, connection, onOpenNearby)
             SendLogsLink()
+            DonateLink()
         }
     }
 }
@@ -263,6 +263,28 @@ fun SendLogsLink() {
                 .onFailure { Toast.makeText(context, it.toString(), Toast.LENGTH_LONG).show() }
         }
     }
+}
+
+/** maspinguin's Saweria page, small and grey at the foot of Home; Settings can hide it. */
+@Composable
+private fun DonateLink() {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var shown by remember { mutableStateOf(AppSettings.homeDonateLink(context)) }
+    // Back from Settings, where it may have just been turned off.
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { shown = AppSettings.homeDonateLink(context) }
+    }
+    if (!shown) return
+    Text(
+        stringResource(R.string.home_donate),
+        color = Dash.Muted,
+        fontSize = 12.sp,
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(DONATE_URL))) } }
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+    )
 }
 
 /** A device with the remembered car's name, one tap away. */

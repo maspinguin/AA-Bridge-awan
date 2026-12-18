@@ -78,4 +78,13 @@ class VoiceCommandParserTest {
         assertEquals(Heard(true, MediaAction.ALWAYS_SHOW_LYRICS, VoiceLanguage.EN), parse("hello awan always show lyrics"))
         assertEquals(MediaAction.SHOW_LYRICS, parse("halo awan tampilkan lirik").action)
     }
+
+    @Test
+    fun `karaoke and what's playing`() {
+        assertEquals(Heard(true, MediaAction.KARAOKE_ON, VoiceLanguage.ID), parse("halo awan mode karaoke"))
+        assertEquals(Heard(true, MediaAction.KARAOKE_OFF, VoiceLanguage.ID), parse("halo awan keluar karaoke"))
+        assertEquals(Heard(true, MediaAction.KARAOKE_OFF, VoiceLanguage.EN), parse("halo awan stop karaoke"))
+        assertEquals(Heard(true, MediaAction.NOW_PLAYING, VoiceLanguage.ID), parse("halo awan lagu apa ini"))
+        assertEquals(Heard(true, MediaAction.NOW_PLAYING, VoiceLanguage.EN), parse("hello awan what's playing"))
+    }
 }

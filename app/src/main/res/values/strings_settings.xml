@@ -106,4 +106,27 @@
     <string name="pref_car_lyrics_next_line_summary">A smaller, dimmer line under the current one, to follow along. Makes the strip taller.</string>
     <string name="pref_car_lyrics_night_dim_title">Dimmer at night</string>
     <string name="pref_car_lyrics_night_dim_summary">Lowers the lyrics brightness after sunset, so they don\'t glare.</string>
+    <string name="pref_car_lyrics_karaoke_title">Karaoke while parked</string>
+    <string name="pref_car_lyrics_karaoke_summary">Say the wake word plus \"karaoke mode\" while parked: the lyrics fill the car screen, large, with the lines before and after. Closes by itself as soon as the car moves, or say \"exit karaoke\".</string>
+    <string name="pref_cat_drive">Drive</string>
+    <string name="pref_speedometer_title">Speedometer</string>
+    <string name="pref_speedometer_summary">GPS speed in a corner of the car screen. Taps go through to Android Auto underneath.</string>
+    <string name="pref_speedometer_corner_title">Speedometer corner</string>
+    <string name="pref_speedometer_warn_title">Turn red from</string>
+    <string name="pref_speed_volume_title">Louder at speed</string>
+    <string name="pref_rest_reminder_title">Rest reminder</string>
+    <string name="pref_parking_spot_title">Remember where I parked</string>
+    <string name="pref_parking_spot_summary">When the car disconnects, a notification opens the spot in your maps app.</string>
+    <string name="pref_auto_resume_music_title">Resume music on connect</string>
+    <string name="pref_auto_resume_music_summary">Presses play a few seconds after the car connects, if nothing is playing.</string>
+    <string name="pref_voice_now_playing_title">\"What song is this?\"</string>
+    <string name="pref_voice_now_playing_summary">The wake word plus \"what song is this\" answers with the title and artist. Needs the lyrics\' Notification access.</string>
+    <string name="drive_channel">Drive</string>
+    <string name="parking_title">Your car is parked here</string>
+    <string name="parking_text">Tap to open the spot in maps</string>
+    <string name="parking_pin">Car</string>
+    <string name="rest_title">Time for a break</string>
+    <string name="pref_cat_support">Support</string>
+    <string name="pref_home_donate_link_title">Support link on Home</string>
+    <string name="pref_home_donate_link_summary">A small Saweria link at the bottom of the main screen. It\'s still in Settings and About when this is off.</string>
 </resources>

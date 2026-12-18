@@ -163,7 +163,7 @@ fun DashLink(text: String, onClick: () -> Unit) {
     )
 }
 
-/** Who modified this build, under the wordmark and at the foot of Settings; About credits the original author. */
+/** Who made this build, under the wordmark and at the foot of Settings; About names the AA Bridge release it's based on. */
 @Composable
 fun Byline(modifier: Modifier = Modifier) {
     // The build in every screenshot a user sends.

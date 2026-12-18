@@ -204,6 +204,7 @@ class UsbLinkForegroundService : Service() {
             begin(accessory)
             VoiceCommands.start(this)
             dev.caraalink.lyrics.CarLyrics.newDrive(this)
+            dev.caraalink.drive.DriveMonitor.start(this)
         }
     }
 
@@ -240,7 +241,7 @@ class UsbLinkForegroundService : Service() {
         adbProbe?.stop()
         session?.stop()
         lateinit var s: CarSession
-        s = CarSession(this, accessory, showSupportPage = supportPageDue(fresh)) { reason ->
+        s = CarSession(this, accessory) { reason ->
             handler.post {
                 Log.i(TAG, "session ended: $reason")
                 // A replaced session's end must not stop the service under the new one.
@@ -277,6 +278,7 @@ class UsbLinkForegroundService : Service() {
 
     override fun onDestroy() {
         VoiceCommands.stop()
+        dev.caraalink.drive.DriveMonitor.stop()
         closeWireless(disconnect = true)
         session?.stop()
         session = null
@@ -354,6 +356,7 @@ class UsbLinkForegroundService : Service() {
         }
         VoiceCommands.start(this)
         dev.caraalink.lyrics.CarLyrics.newDrive(this)
+        dev.caraalink.drive.DriveMonitor.start(this)
         wirelessLog.log("start wireless: looking for '${target.name}' ${target.address}")
         stopping = false
         acquireWakeLock()
@@ -373,7 +376,7 @@ class UsbLinkForegroundService : Service() {
         session?.stop()
         session = null
         lateinit var s: CarSession
-        s = CarSession(this, null, keepAndroidAuto = true, showSupportPage = supportPageDue(fresh)) { reason -> handler.post { if (session === s) onWirelessSessionEnded(reason) } }
+        s = CarSession(this, null, keepAndroidAuto = true) { reason -> handler.post { if (session === s) onWirelessSessionEnded(reason) } }
         session = s
         s.startWireless()
     }
@@ -522,19 +525,13 @@ class UsbLinkForegroundService : Service() {
         val n = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_bridge)
             .setContentTitle(getString(R.string.app_name))
-            .setSubText(getString(R.string.made_by))
+            .setSubText(getString(R.string.about_modified_by))
             .setContentText(getString(R.string.wireless_open_to_reconnect, name))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
         runCatching { getSystemService(NotificationManager::class.java).notify(OPEN_TO_RECONNECT_ID, n) }
     }
-
-    /** Reconnects pass fresh=false, so a drive that's already going never gets the page. */
-    private fun supportPageDue(fresh: Boolean): Boolean = dev.caraalink.support.SupportAsk.ASKS_ENABLED && fresh &&
-        dev.caraalink.aa.AaSessionProbe.active == null &&
-        dev.caraalink.support.SupportAsk.isDue(AppSettings.supportHelped(this), AppSettings.supported(this),
-            AppSettings.supportCarPageShownAt(this), System.currentTimeMillis(), dev.caraalink.support.SupportAsk.CAR_PAGE_INTERVAL_MS)
 
     /** Transport-level read/write failure, as opposed to a clean close or a real unplug. */
     private fun isTransportIoFailure(reason: String): Boolean =
@@ -592,6 +589,7 @@ class UsbLinkForegroundService : Service() {
         adbProbe?.stop()
         adbProbe = null
         VoiceCommands.stop()
+        dev.caraalink.drive.DriveMonitor.stop()
         releaseWakeLock()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -648,7 +646,7 @@ class UsbLinkForegroundService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_bridge)
             .setContentTitle(getString(R.string.app_name))
-            .setSubText(getString(R.string.made_by))
+            .setSubText(getString(R.string.about_modified_by))
             .setContentText(statusText)
             .setOngoing(true)
             .setContentIntent(openAppIntent)
